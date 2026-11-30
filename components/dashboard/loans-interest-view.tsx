@@ -813,16 +813,11 @@ export function LoansInterestView() {
             </div>
           </div>
 
-          {/* Calculator Inputs Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 my-4">
+          {/* Calculator Inputs Grid (Row 1: Loan Amount, Interest Rate, Interest Amount) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 mb-3">
             {/* 1. Loan Amount */}
             <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center">
-                <label className="text-[11px] text-[#45464d] uppercase font-semibold">Loan Amount</label>
-                <span className="text-[11px] text-[#0f172a] font-semibold">
-                  {parsedPrincipal > 0 ? `₹${Math.round(parsedPrincipal).toLocaleString('en-IN')}` : '₹0'}
-                </span>
-              </div>
+              <label className="text-[11px] text-[#45464d] uppercase font-semibold">Loan Amount</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#0f172a] font-bold">₹</span>
                 <input
@@ -839,12 +834,7 @@ export function LoansInterestView() {
 
             {/* 2. Interest Rate (%) */}
             <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center">
-                <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Rate</label>
-                <span className="text-[11px] text-[#9a761e] font-semibold">
-                  {parsedRate > 0 ? `${parsedRate.toFixed(2)}% / mo` : '0% / mo'}
-                </span>
-              </div>
+              <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Rate</label>
               <div className="relative">
                 <input
                   type="text"
@@ -856,17 +846,12 @@ export function LoansInterestView() {
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">% / mo</span>
               </div>
-              <span className="text-[11px] text-[#76777d]">Monthly rate (auto-syncs)</span>
+              <span className="text-[11px] text-[#76777d]">Monthly rate</span>
             </div>
 
             {/* 3. Interest Amount (₹ in Number) */}
             <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center">
-                <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Amount</label>
-                <span className="text-[11px] text-[#9a761e] font-semibold">
-                  {parsedInterestAmount > 0 ? `₹${Math.round(parsedInterestAmount).toLocaleString('en-IN')} / mo` : '₹0 / mo'}
-                </span>
-              </div>
+              <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Amount</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#0f172a] font-bold">₹</span>
                 <input
@@ -879,37 +864,34 @@ export function LoansInterestView() {
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">/ mo</span>
               </div>
-              <span className="text-[11px] text-[#76777d]">Monthly rupees (auto-syncs)</span>
+              <span className="text-[11px] text-[#76777d]">Monthly rupees</span>
             </div>
+          </div>
 
-            {/* 4. Duration */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center">
-                <label className="text-[11px] text-[#45464d] uppercase font-semibold">Duration</label>
-                <span className="text-[11px] text-[#0f172a] font-semibold">
-                  {parsedTenure > 0 ? `${parsedTenure} Months` : '0 Months'}
-                </span>
+          {/* Row 2: Duration */}
+          <div className="flex flex-col gap-1.5 mb-4">
+            <label className="text-[11px] text-[#45464d] uppercase font-semibold">Duration</label>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative w-32 sm:w-36">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={simTenure}
+                  onChange={(e) => {
+                    const clean = e.target.value.replace(/[^0-9]/g, '');
+                    setSimTenure(clean);
+                  }}
+                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-3 pr-10 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">Mo</span>
               </div>
-              <div className="flex items-center gap-1">
-                <div className="relative flex-1 min-w-[55px]">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="0"
-                    value={simTenure}
-                    onChange={(e) => {
-                      const clean = e.target.value.replace(/[^0-9]/g, '');
-                      setSimTenure(clean);
-                    }}
-                    className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-2.5 pr-8 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
-                  />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[#76777d] pointer-events-none font-medium">Mo</span>
-                </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setSimTenure('6')}
-                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
-                    simTenure === '6' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                  className={`h-10 px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                    simTenure === '6' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   6M
@@ -917,8 +899,8 @@ export function LoansInterestView() {
                 <button
                   type="button"
                   onClick={() => setSimTenure('12')}
-                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
-                    simTenure === '12' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                  className={`h-10 px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                    simTenure === '12' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   12M
@@ -926,15 +908,15 @@ export function LoansInterestView() {
                 <button
                   type="button"
                   onClick={() => setSimTenure('24')}
-                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
-                    simTenure === '24' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                  className={`h-10 px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                    simTenure === '24' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   24M
                 </button>
               </div>
-              <span className="text-[11px] text-[#76777d]">Term period</span>
             </div>
+            <span className="text-[11px] text-[#76777d]">Term period</span>
           </div>
 
           {/* Results Boxes */}
