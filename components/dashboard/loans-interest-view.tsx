@@ -1207,9 +1207,6 @@ export function LoansInterestView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#8a6508] hover:text-[#6e4e04] bg-[#fdf8ea] hover:bg-[#fbf4dd] border border-[#d4af37]/40 rounded-lg shadow-2xs hover:shadow-xs active:scale-[0.99] transition-all cursor-pointer"
                 title={showSchedule ? 'Hide month-by-month repayment schedule' : 'View month-by-month repayment schedule'}
               >
-                <span className="material-symbols-outlined text-[15px] text-[#9a761e]">
-                  {showSchedule ? 'expand_less' : 'table_rows'}
-                </span>
                 <span>{showSchedule ? 'Hide Schedule Breakdown' : `View ${parsedTenure}-Month Schedule Breakdown`}</span>
                 <span className="material-symbols-outlined text-[15px] text-[#9a761e]">
                   {showSchedule ? 'expand_less' : 'expand_more'}

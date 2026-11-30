@@ -1,0 +1,77 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Git Push Report: Remove Duplicate Left Arrow from Schedule Toggle Button</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --gold: #d4af37;
+      --gold-light: #eed885;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 2rem 1rem; line-height: 1.6; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; }
+    .badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; background: rgba(212, 175, 55, 0.2); color: var(--gold-light); border: 1px solid var(--gold); }
+    h1 { font-size: 1.8rem; margin: 0.75rem 0 0.5rem 0; color: #fff; }
+    .meta { color: var(--muted); font-size: 0.9rem; display: flex; gap: 1.5rem; flex-wrap: wrap; }
+    .section { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    h2 { font-size: 1.25rem; margin-bottom: 1rem; color: var(--gold-light); }
+    p, li { color: #cbd5e1; font-size: 0.95rem; margin-bottom: 0.75rem; }
+    ul { padding-left: 1.25rem; }
+    .img-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; margin-top: 1rem; }
+    .img-container { background: #000; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; padding: 0.5rem; text-align: center; }
+    .img-container img { max-width: 100%; height: auto; border-radius: 4px; display: block; margin: 0 auto; }
+    .img-caption { margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <span class="badge">UI Cleanliness Polish</span>
+      <h1>Remove Duplicate Left Arrow from Schedule Toggle Button</h1>
+      <div class="meta">
+        <span><strong>Branch:</strong> dev &rarr; main</span>
+        <span><strong>Date & Time:</strong> November 30, 2026 (09:58:58 AM IST)</span>
+        <span><strong>Scope:</strong> Loans & Interest Calculator Schedule Toggle</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>1. Rationale (Why)</h2>
+      <p>
+        The centered schedule toggle button (<code>Hide Schedule Breakdown</code>) had two chevron arrows flanking the labelâ€”one on the left and one on the right (<code>^ Hide Schedule Breakdown ^</code>). The user explicitly requested removing the redundant left arrow icon so the button maintains standard, clean action button ergonomics with a single right-hand indicator.
+      </p>
+    </div>
+
+    <div class="section">
+      <h2>2. Code & Architecture Breakdown (What)</h2>
+      <p>
+        In <code>components/dashboard/loans-interest-view.tsx</code>:
+      </p>
+      <ul>
+        <li>Removed the redundant leading icon element <code>&lt;span className="material-symbols-outlined ..."&gt;{showSchedule ? 'expand_less' : 'table_rows'}&lt;/span&gt;</code>.</li>
+        <li>Retained the single trailing directional indicator chevron (<code>expand_more</code> when collapsed, <code>expand_less</code> when expanded).</li>
+        <li>Text label and single right arrow now render with clean, uncluttered button geometry.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>3. Verification & Visual Artifacts</h2>
+      <div class="img-grid">
+        <div class="img-container">
+          <img src='data:image/png;base64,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' alt='Single Arrow Toggle' style='max-width: 420px; margin: 0 auto; display: block;' />
+          <p class="img-caption"><strong>Clean Single-Arrow Toggle:</strong> The button now cleanly displays "Hide Schedule Breakdown ^" with only the right arrow indicator.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+
