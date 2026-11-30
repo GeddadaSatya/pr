@@ -1027,11 +1027,12 @@ export function LoansInterestView() {
             </div>
           </div>
 
-          {/* Row 2: Duration */}
-          <div className="flex flex-col gap-1.5 mb-4">
-            <label className="text-[11px] text-[#45464d] uppercase font-semibold">Duration</label>
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="relative w-32 sm:w-36">
+          {/* Row 2: Duration & Quick Tenure Presets (Full Space & Responsive) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            {/* 4. Duration Input (Col 1, aligned with Loan Amount) */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[11px] text-[#45464d] uppercase font-semibold">Duration</label>
+              <div className="relative">
                 <input
                   type="text"
                   inputMode="numeric"
@@ -1045,37 +1046,46 @@ export function LoansInterestView() {
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">Mo</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSimTenure('6')}
-                  className={`h-10 px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                    simTenure === '6' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  6M
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSimTenure('12')}
-                  className={`h-10 px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                    simTenure === '12' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  12M
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSimTenure('24')}
-                  className={`h-10 px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                    simTenure === '24' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  24M
-                </button>
-              </div>
+              <span className="text-[11px] text-[#76777d]">Term period in months</span>
             </div>
-            <span className="text-[11px] text-[#76777d]">Term period</span>
+
+            {/* Quick Tenure Presets (Cols 2 & 3, spanning the full remaining width across to the right border) */}
+            <div className="md:col-span-2 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] text-[#45464d] uppercase font-semibold">Quick Select Tenure</label>
+                {parsedTenure > 0 && (
+                  <span className="text-[11px] text-[#9a761e] font-semibold">
+                    {parsedTenure} Months {parsedTenure >= 12 ? `(${(parsedTenure / 12).toFixed(1).replace('.0', '')} Yr${parsedTenure >= 24 ? 's' : ''})` : ''}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 w-full">
+                {[
+                  { label: '3M', val: '3' },
+                  { label: '6M', val: '6' },
+                  { label: '9M', val: '9' },
+                  { label: '12M', val: '12' },
+                  { label: '18M', val: '18' },
+                  { label: '24M', val: '24' },
+                  { label: '36M', val: '36' },
+                  { label: '60M', val: '60' },
+                ].map((item) => (
+                  <button
+                    key={item.val}
+                    type="button"
+                    onClick={() => setSimTenure(item.val)}
+                    className={`h-10 rounded-xl text-xs font-semibold cursor-pointer transition-all flex items-center justify-center ${
+                      simTenure === item.val
+                        ? 'bg-[#fdf8ea] border-2 border-[#d4af37] text-[#0f172a] font-bold shadow-2xs'
+                        : 'bg-[#f8fafc] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-300'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] text-[#76777d]">Popular agreement terms: 3 months to 5 years</span>
+            </div>
           </div>
 
           {/* Results Boxes */}
