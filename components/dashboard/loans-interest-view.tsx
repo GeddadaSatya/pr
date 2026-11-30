@@ -1098,7 +1098,7 @@ export function LoansInterestView() {
             {/* Monthly Interest Card */}
             <div className="bg-[#f8fafc] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between h-5">
                   <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">
                     Monthly Interest
                   </span>
@@ -1109,57 +1109,40 @@ export function LoansInterestView() {
                   )}
                 </div>
 
+                <div className="mt-1">
+                  <AmountDisplay amount={monthlySchedule.firstMonthInterest} color="text-[#9a761e]" size="base" weight="bold" />
+                </div>
+
                 {isCompound && parsedTenure > 1 ? (
-                  <div className="mt-0.5 flex flex-col gap-1">
-                    <div className="flex items-baseline justify-between gap-1.5 flex-nowrap whitespace-nowrap">
-                      <span className="text-xs text-[#76777d] shrink-0">1st Month:</span>
-                      <AmountDisplay amount={monthlySchedule.firstMonthInterest} color="text-[#9a761e]" size="sm" weight="semibold" className="shrink-0" />
-                    </div>
-
-                    <div className="flex items-baseline justify-between gap-1.5 pt-1 border-t border-slate-200/60 flex-nowrap whitespace-nowrap">
-                      <span className="text-xs text-[#0f172a] font-semibold shrink-0">Month {parsedTenure}:</span>
-                      <AmountDisplay amount={monthlySchedule.lastMonthInterest} color="text-[#0f172a]" size="sm" weight="semibold" className="shrink-0" />
-                    </div>
-
-                    <div className="flex items-center justify-between text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 mt-0.5 flex-nowrap whitespace-nowrap">
-                      <span className="shrink-0">+ Interest on Interest:</span>
-                      <AmountDisplay amount={monthlySchedule.lastMonthInterestOnInterest} prefix="+₹" color="text-emerald-800" size="xs" className="shrink-0" />
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="mt-0.5">
-                      <AmountDisplay amount={monthlySchedule.firstMonthInterest} color="text-[#9a761e]" size="base" />
-                    </div>
-                    <span className="text-[11px] text-[#76777d] mt-0.5 block">
-                      {isCompound ? 'Month 1 base rate' : 'Monthly income (Fixed)'}
+                  <div className="mt-1 flex flex-col gap-0.5 text-[10px]">
+                    <span className="text-slate-600 inline-flex items-baseline gap-1">
+                      <span>Month {parsedTenure}:</span>
+                      <AmountDisplay amount={monthlySchedule.lastMonthInterest} color="text-[#0f172a]" size="xs" weight="semibold" />
+                    </span>
+                    <span className="text-emerald-700 font-bold inline-flex items-baseline gap-1">
+                      <AmountDisplay amount={monthlySchedule.lastMonthInterestOnInterest} prefix="+₹" color="text-emerald-700" size="xs" suffix=" on interest" />
                     </span>
                   </div>
+                ) : (
+                  <span className="text-[11px] text-[#76777d] mt-1 block">
+                    {isCompound ? 'Month 1 base rate' : 'Monthly income (Fixed)'}
+                  </span>
                 )}
               </div>
 
-              <div className="mt-2 pt-1 border-t border-slate-200/40 text-[11px] text-[#76777d] flex items-center justify-between gap-1 flex-nowrap whitespace-nowrap">
-                <span className="shrink-0">
+              <div className="mt-3 pt-1.5 border-t border-slate-200/60 text-[10px] text-slate-500 flex items-center justify-between">
+                <span>
                   {isCompound && parsedTenure > 1 ? (
-                    <span className="inline-flex items-baseline gap-1 flex-nowrap whitespace-nowrap">
+                    <span className="inline-flex items-baseline gap-1">
                       <span>Avg:</span>
-                      <AmountDisplay amount={calcResults.monthly} color="text-[#76777d]" size="xs" suffix="/mo" />
+                      <AmountDisplay amount={calcResults.monthly} color="text-slate-600" size="xs" suffix="/mo" />
                     </span>
                   ) : (
                     '1st Month Base'
                   )}
                 </span>
-                {parsedTenure > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowSchedule(!showSchedule)}
-                    className="text-[10px] font-semibold text-[#9a761e] hover:text-[#78570f] transition-colors cursor-pointer flex items-center gap-0.5 select-none shrink-0"
-                  >
-                    <span>{showSchedule ? 'Hide detail' : 'View breakdown'}</span>
-                    <span className="material-symbols-outlined text-[12px]">
-                      {showSchedule ? 'expand_less' : 'expand_more'}
-                    </span>
-                  </button>
+                {isCompound && parsedTenure > 1 && (
+                  <span className="text-emerald-700 font-medium text-[9px]">Compounding</span>
                 )}
               </div>
             </div>
@@ -1167,8 +1150,12 @@ export function LoansInterestView() {
             {/* Total Interest Card */}
             <div className="bg-[#f8fafc] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
               <div>
-                <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">Total Interest</span>
-                <div className="mt-0.5">
+                <div className="flex items-center justify-between h-5">
+                  <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">
+                    Total Interest
+                  </span>
+                </div>
+                <div className="mt-1">
                   <AmountDisplay amount={calcResults.totalInterest} prefix="+₹" color="text-[#0f172a]" size="base" weight="bold" />
                 </div>
                 {isCompound && monthlySchedule.totalInterestOnInterest > 0 ? (
@@ -1182,30 +1169,54 @@ export function LoansInterestView() {
                     </span>
                   </div>
                 ) : (
-                  <span className="text-[11px] text-[#76777d] mt-0.5 block">Total interest earned</span>
+                  <span className="text-[11px] text-[#76777d] mt-1 block">Total interest earned</span>
                 )}
               </div>
-              <div className="mt-2 pt-1 border-t border-slate-200/40 text-[10px] text-slate-500">
-                Yield: {((calcResults.totalInterest / (parsedPrincipal || 1)) * 100).toFixed(1)}% total return
+              <div className="mt-3 pt-1.5 border-t border-slate-200/60 text-[10px] text-slate-500 flex items-center justify-between">
+                <span>Yield: {((calcResults.totalInterest / (parsedPrincipal || 1)) * 100).toFixed(1)}% total return</span>
               </div>
             </div>
 
             {/* Total You Get Back Card */}
             <div className="bg-[#f8fafc] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
               <div>
-                <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">Total You Get Back</span>
-                <div className="mt-0.5">
+                <div className="flex items-center justify-between h-5">
+                  <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">
+                    Total You Get Back
+                  </span>
+                </div>
+                <div className="mt-1">
                   <AmountDisplay amount={calcResults.gross} color="text-[#0f172a]" size="base" weight="bold" />
                 </div>
-                <span className="text-[11px] text-[#76777d] mt-0.5 block">
+                <span className="text-[11px] text-[#76777d] mt-1 block">
                   Principal (₹{parsedPrincipal.toLocaleString('en-IN')}) + Interest
                 </span>
               </div>
-              <div className="mt-2 pt-1 border-t border-slate-200/40 text-[10px] text-slate-500">
-                Maturity in {parsedTenure} months
+              <div className="mt-3 pt-1.5 border-t border-slate-200/60 text-[10px] text-slate-500 flex items-center justify-between">
+                <span>Maturity in {parsedTenure} months</span>
               </div>
             </div>
           </div>
+
+          {/* Schedule Breakdown Toggle Bar */}
+          {parsedTenure > 0 && (
+            <div className="mt-3 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => setShowSchedule(!showSchedule)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#8a6508] hover:text-[#6e4e04] bg-[#fdf8ea] hover:bg-[#fbf4dd] border border-[#d4af37]/40 rounded-lg shadow-2xs hover:shadow-xs active:scale-[0.99] transition-all cursor-pointer"
+                title={showSchedule ? 'Hide month-by-month repayment schedule' : 'View month-by-month repayment schedule'}
+              >
+                <span className="material-symbols-outlined text-[15px] text-[#9a761e]">
+                  {showSchedule ? 'expand_less' : 'table_rows'}
+                </span>
+                <span>{showSchedule ? 'Hide Schedule Breakdown' : `View ${parsedTenure}-Month Schedule Breakdown`}</span>
+                <span className="material-symbols-outlined text-[15px] text-[#9a761e]">
+                  {showSchedule ? 'expand_less' : 'expand_more'}
+                </span>
+              </button>
+            </div>
+          )}
 
           {/* Month-by-Month Compounding / Repayment Schedule Table */}
           {showSchedule && parsedTenure > 0 && (
