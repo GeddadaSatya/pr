@@ -13,9 +13,14 @@
 @layer base {
 
   @media (min-width: 975px) {
-    html {
+    html:not(:has(.auth-viewport)) {
       zoom: 0.8;
     }
+  }
+
+  html:has(.auth-viewport),
+  body:has(.auth-viewport) {
+    background-color: #fbfaf6 !important;
   }
 
   html,

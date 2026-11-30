@@ -435,21 +435,20 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
     window.location.href = '/';
   };
 
-  const isScaledScreen = mode === 'login' || mode === 'register';
-
   return (
-    <div className={`font-sans antialiased text-slate-800 bg-[#fbfaf6] min-h-screen flex flex-col justify-between selection:bg-amber-100 selection:text-amber-900 ${isScaledScreen ? 'auth-viewport-scaled' : ''}`}>
-      {isScaledScreen && (
-        <style>{`
-          @media (min-width: 1024px) {
-            .auth-viewport-scaled {
-              zoom: 1.25;
-              -moz-transform: scale(1.25);
-              -moz-transform-origin: top center;
-            }
+    <div className="auth-viewport font-sans antialiased text-slate-800 bg-[#fbfaf6] min-h-screen flex flex-col justify-between selection:bg-amber-100 selection:text-amber-900">
+      <style>{`
+        @media (min-width: 975px) {
+          html {
+            zoom: 1 !important;
+            background-color: #fbfaf6 !important;
           }
-        `}</style>
-      )}
+          body {
+            background-color: #fbfaf6 !important;
+            min-height: 100vh !important;
+          }
+        }
+      `}</style>
       {/* Main Container */}
       <div className="flex-1 w-full flex items-center justify-center p-4 sm:p-6 lg:p-12 relative overflow-hidden ambient-glow">
         {/* Center Layout Wrapper: Perfectly matched height and aligned baselines */}
