@@ -1,9 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useFinance } from '@/components/context/finance-context';
-import { CATEGORIES_DATA } from '@/lib/mock-data';
-import { formatCurrency } from '@/lib/utils';
 import {
   DateFilterDropdown,
   DateFilterValue,
@@ -22,7 +20,7 @@ export function CategoryAnalytics() {
   const totalSpent = filteredExpenses.reduce((acc, exp) => acc + exp.amount, 0);
 
   // Dynamically calculate category stats from live filtered expenses
-  const dynamicCategories = React.useMemo(() => {
+  const dynamicCategories = useMemo(() => {
     if (!filteredExpenses || filteredExpenses.length === 0) return [];
     const catMap: Record<string, number> = {};
     for (const exp of filteredExpenses) {
@@ -32,27 +30,30 @@ export function CategoryAnalytics() {
     const total = Object.values(catMap).reduce((a, b) => a + b, 0) || 1;
     const colorPalette = ['#d4af37', '#0f172a', '#735c00', '#64748b', '#0284c7', '#10b981', '#f59e0b', '#8b5cf6'];
 
+    const circumference = 376.99;
     let cumulativePercent = 0;
     return Object.entries(catMap)
       .sort((a, b) => b[1] - a[1])
       .map(([name, amount], index) => {
         const percent = Math.max(1, Math.round((amount / total) * 100));
         const color = colorPalette[index % colorPalette.length];
-        const dashoffset = String(376.99 - (cumulativePercent / 100) * 376.99);
+        const dasharray = `${((percent / 100) * circumference).toFixed(2)} ${circumference}`;
+        const dashoffset = `${(-(cumulativePercent / 100) * circumference).toFixed(2)}`;
         cumulativePercent += percent;
         return {
           name,
           amount,
           percent,
           color,
-          dasharray: '376.99',
+          dasharray,
           dashoffset,
         };
       });
   }, [filteredExpenses]);
 
-  const topCategoryName = dynamicCategories[0]?.name || 'Travel';
-  const topCategoryPercent = dynamicCategories[0]?.percent || 30;
+  const topCategory = dynamicCategories[0];
+  const topCategoryName = topCategory?.name || '';
+  const topCategoryPercent = topCategory?.percent || 0;
 
   return (
     <div className="w-full">
@@ -121,62 +122,40 @@ export function CategoryAnalytics() {
             </div>
           </>
         ) : (
-          /* Active Populated State for Mobile */
+          /* Active Populated / Filtered State for Mobile */
           <>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex flex-col">
-                <span className="font-label-caps text-[11px] uppercase text-slate-400 font-bold">Monthly Allocation</span>
+                <span className="font-label-caps text-[11px] uppercase text-slate-400 font-bold">Category Analytics</span>
                 <span className="font-title-md text-base text-slate-900 font-semibold">Spending Breakdown</span>
               </div>
-              <DateFilterDropdown value={dateFilter} onChange={setDateFilter} align="right" size="sm" />
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#fef9e7] text-[#b48e28] border border-[#d4af37]/30 text-[10px] font-semibold whitespace-nowrap">
+                  {dynamicCategories.length} Active
+                </span>
+                <DateFilterDropdown value={dateFilter} onChange={setDateFilter} align="right" size="sm" />
+              </div>
             </div>
 
             {/* Donut Visualization & Center Metric */}
-            <div className="flex items-center justify-center py-2">
+            <div className="flex flex-col items-center justify-center py-2">
               <div className="relative w-44 h-44 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" fill="none" r="38" stroke="#eceef0" strokeWidth="12" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    fill="none"
-                    r="38"
-                    stroke="#fed65b"
-                    strokeDasharray="238.76"
-                    strokeDashoffset="71.6"
-                    strokeLinecap="round"
-                    strokeWidth="12"
-                  />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    fill="none"
-                    r="38"
-                    stroke="#131b2e"
-                    strokeDasharray="238.76"
-                    strokeDashoffset="191"
-                    strokeWidth="12"
-                  />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    fill="none"
-                    r="38"
-                    stroke="#735c00"
-                    strokeDasharray="238.76"
-                    strokeDashoffset="217"
-                    strokeWidth="12"
-                  />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    fill="none"
-                    r="38"
-                    stroke="#79849a"
-                    strokeDasharray="238.76"
-                    strokeDashoffset="224"
-                    strokeWidth="12"
-                  />
+                <svg className="w-44 h-44 -rotate-90 transform" viewBox="0 0 160 160">
+                  <circle cx="80" cy="80" r="60" fill="none" stroke="#f1f5f9" strokeWidth="16" />
+                  {dynamicCategories.map((cat, idx) => (
+                    <circle
+                      key={idx}
+                      cx="80"
+                      cy="80"
+                      r="60"
+                      fill="none"
+                      stroke={cat.color}
+                      strokeWidth="16"
+                      strokeDasharray={cat.dasharray}
+                      strokeDashoffset={cat.dashoffset}
+                      className="transition-all duration-300"
+                    />
+                  ))}
                 </svg>
                 {/* Donut Center Content */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
@@ -191,91 +170,72 @@ export function CategoryAnalytics() {
                         ₹{Math.floor(totalSpent).toLocaleString('en-IN')}
                       </span>
                       <span className="font-label-numeric text-xs text-slate-400 font-medium">
-                        .00
+                        .{(totalSpent % 1).toFixed(2).split('.')[1] || '00'}
                       </span>
                     </div>
                   )}
                   <span className="font-label-caps text-[10px] text-[#735c00] font-bold mt-0.5">
-                    8 Sectors
+                    {dynamicCategories.length} {dynamicCategories.length === 1 ? 'Sector' : 'Sectors'}
                   </span>
                 </div>
               </div>
+
+              {dynamicCategories.length > 0 ? (
+                <span className="text-[11px] text-slate-500 mt-2 font-medium">
+                  Top Sector: <strong className="text-slate-800 font-semibold">{topCategoryName} ({topCategoryPercent}%)</strong>
+                </span>
+              ) : (
+                <span className="text-[11px] text-slate-400 mt-2 font-medium">
+                  No sector data for this period
+                </span>
+              )}
             </div>
 
-            {/* Sector Breakdown List */}
-            <div className="flex flex-col gap-2.5 pt-1">
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#fed65b] shrink-0" />
-                  <span className="font-body-md text-slate-800">Travel &amp; Logistics</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-label-numeric text-slate-400 text-xs">30%</span>
-                  {privacyMode ? (
-                    <span className="font-serif font-bold text-xs text-slate-900">••••</span>
-                  ) : (
-                    <div className="flex items-baseline">
-                      <span className="font-serif font-bold text-xs text-slate-900">₹5,835</span>
-                      <span className="font-label-numeric text-[10px] text-slate-400 font-medium">.00</span>
-                    </div>
-                  )}
-                </div>
+            {/* Dynamic Sector Breakdown List */}
+            {dynamicCategories.length === 0 ? (
+              <div className="flex flex-col items-center justify-center p-6 text-center text-slate-400 bg-slate-50 rounded-lg border border-slate-200/80">
+                <span className="material-symbols-outlined text-2xl mb-1 text-slate-300">category</span>
+                <span className="text-xs font-semibold text-slate-600">No categories found</span>
+                <span className="text-[11px] text-slate-400">No expenses recorded for this selected time filter.</span>
               </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#131b2e] shrink-0" />
-                  <span className="font-body-md text-slate-800">Tech &amp; Infra</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-label-numeric text-slate-400 text-xs">20%</span>
-                  {privacyMode ? (
-                    <span className="font-serif font-bold text-xs text-slate-900">••••</span>
-                  ) : (
-                    <div className="flex items-baseline">
-                      <span className="font-serif font-bold text-xs text-slate-900">₹3,890</span>
-                      <span className="font-label-numeric text-[10px] text-slate-400 font-medium">.00</span>
+            ) : (
+              <div className="flex flex-col gap-2 pt-1">
+                {dynamicCategories.map((cat) => (
+                  <div
+                    key={cat.name}
+                    className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-50/70 border border-slate-100 hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-sm shrink-0"
+                        style={{ backgroundColor: cat.color }}
+                      />
+                      <span className="font-body-md text-slate-800 truncate font-medium">{cat.name}</span>
                     </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#735c00] shrink-0" />
-                  <span className="font-body-md text-slate-800">Real Estate</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-label-numeric text-slate-400 text-xs">9%</span>
-                  {privacyMode ? (
-                    <span className="font-serif font-bold text-xs text-slate-900">••••</span>
-                  ) : (
-                    <div className="flex items-baseline">
-                      <span className="font-serif font-bold text-xs text-slate-900">₹1,750</span>
-                      <span className="font-label-numeric text-[10px] text-slate-400 font-medium">.50</span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span
+                        className="font-label-numeric text-xs font-bold"
+                        style={{ color: cat.color === '#0f172a' ? '#334155' : cat.color }}
+                      >
+                        {cat.percent}%
+                      </span>
+                      {privacyMode ? (
+                        <span className="font-serif font-bold text-xs text-slate-900">••••</span>
+                      ) : (
+                        <div className="flex items-baseline">
+                          <span className="font-serif font-bold text-xs text-slate-900">
+                            ₹{Math.floor(cat.amount).toLocaleString('en-IN')}
+                          </span>
+                          <span className="font-label-numeric text-[10px] text-slate-400 font-medium">
+                            .{(cat.amount % 1).toFixed(2).split('.')[1] || '00'}
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  </div>
+                ))}
               </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#79849a] shrink-0" />
-                  <span className="font-body-md text-slate-800">Client Hosting</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-label-numeric text-slate-400 text-xs">6%</span>
-                  {privacyMode ? (
-                    <span className="font-serif font-bold text-xs text-slate-900">••••</span>
-                  ) : (
-                    <div className="flex items-baseline">
-                      <span className="font-serif font-bold text-xs text-slate-900">₹1,167</span>
-                      <span className="font-label-numeric text-[10px] text-slate-400 font-medium">.00</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+            )}
           </>
         )}
       </div>
@@ -400,18 +360,24 @@ export function CategoryAnalytics() {
                           ₹{Math.floor(totalSpent).toLocaleString('en-IN')}
                         </span>
                         <span className="font-label-numeric text-xs text-slate-500 font-medium">
-                          .00
+                          .{(totalSpent % 1).toFixed(2).split('.')[1] || '00'}
                         </span>
                       </div>
                     )}
                     <span className="text-[10px] px-2 py-0.5 mt-0.5 rounded-full bg-slate-200/60 text-slate-600 font-medium">
-                      {dynamicCategories.length} Sectors
+                      {dynamicCategories.length} {dynamicCategories.length === 1 ? 'Sector' : 'Sectors'}
                     </span>
                   </div>
                 </div>
-                <span className="text-[11px] text-slate-500 mt-2 font-medium">
-                  Top Sector: <strong className="text-slate-800 font-semibold">{topCategoryName} ({topCategoryPercent}%)</strong>
-                </span>
+                {dynamicCategories.length > 0 ? (
+                  <span className="text-[11px] text-slate-500 mt-2 font-medium">
+                    Top Sector: <strong className="text-slate-800 font-semibold">{topCategoryName} ({topCategoryPercent}%)</strong>
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-slate-400 mt-2 font-medium">
+                    No sector data for this period
+                  </span>
+                )}
               </div>
 
               {/* Right Scrollable Category Grid */}
