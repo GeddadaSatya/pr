@@ -541,7 +541,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
             <div className="w-full bg-white rounded-2xl p-7 sm:p-9 border border-slate-100 shadow-[0_4px_30px_rgba(0,0,0,0.03)] h-full flex flex-col justify-between">
               
               {/* Dynamic Header according to selected mode */}
-              <div>
+              <div className="flex-1 flex flex-col">
                 <header className="mb-6">
                   <div className="flex items-center gap-2.5 mb-1.5">
                     <span className="w-7 h-7 rounded-lg bg-[#fdf9e7] text-[#b48e28] flex items-center justify-center shrink-0 border border-[#fae3bf]">
@@ -729,7 +729,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                 {/* FORM 2: Forgot Password Mode (In-place popup text change) */}
                 {mode === 'forgot' && (
                   forgotSubmitted ? (
-                    <div className="flex flex-col items-center justify-center py-4 gap-3 text-center animate-in fade-in">
+                    <div className="my-auto flex flex-col items-center justify-center py-4 gap-3 text-center animate-in fade-in">
                       <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
                         <svg aria-hidden="true" className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
                           <path clipRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" fillRule="evenodd" />
@@ -748,7 +748,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleForgotPassword} className="space-y-4 animate-in fade-in">
+                    <form onSubmit={handleForgotPassword} className="my-auto space-y-4 animate-in fade-in">
                       <div>
                         <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1.5" htmlFor="forgot-email">
                           Registered Email <span className="text-amber-600">*</span>
