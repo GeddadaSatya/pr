@@ -940,11 +940,16 @@ export function LoansInterestView() {
                 <button
                   type="button"
                   onClick={handleDownloadPDF}
-                  className="h-8 px-2.5 rounded-lg border border-[#d4af37]/40 bg-[#fdf8ea] hover:bg-[#fbf4dd] text-[#0f172a] text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                  className="h-8 px-2.5 rounded-lg border border-[#d4af37]/60 bg-[#eed885] hover:bg-[#e4cc6e] active:bg-[#dec468] text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer"
                   title="Download Month-by-Month Schedule in PDF"
                 >
-                  <span className="material-symbols-outlined text-sm text-[#b48e28]">picture_as_pdf</span>
-                  <span>PDF</span>
+                  <span
+                    className="material-symbols-outlined text-xs leading-none shrink-0 text-amber-900 select-none"
+                    style={{ fontSize: '13px', lineHeight: 1 }}
+                  >
+                    picture_as_pdf
+                  </span>
+                  <span className="leading-none tracking-tight">PDF</span>
                 </button>
               )}
 
@@ -1219,11 +1224,16 @@ export function LoansInterestView() {
                   <button
                     type="button"
                     onClick={handleDownloadPDF}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 h-7 px-2.5 text-xs font-bold text-slate-950 bg-[#eed885] hover:bg-[#e4cc6e] active:bg-[#dec468] border border-[#d4af37]/60 rounded-lg shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer shrink-0"
                     title="Download schedule PDF to share with borrowers"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-amber-700">picture_as_pdf</span>
-                    <span>Download PDF</span>
+                    <span
+                      className="material-symbols-outlined text-[13px] leading-none shrink-0 text-amber-900 select-none"
+                      style={{ fontSize: '13px', lineHeight: 1 }}
+                    >
+                      picture_as_pdf
+                    </span>
+                    <span className="leading-none tracking-tight">Download PDF</span>
                   </button>
                 </div>
               </div>

@@ -1,0 +1,103 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Git Push Report: Redesign Download PDF Button & Icon Alignment</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --gold: #d4af37;
+      --gold-light: #eed885;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 2rem 1rem; line-height: 1.6; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; }
+    .badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; background: rgba(212, 175, 55, 0.2); color: var(--gold-light); border: 1px solid var(--gold); }
+    h1 { font-size: 1.8rem; margin: 0.75rem 0 0.5rem 0; color: #fff; }
+    .meta { color: var(--muted); font-size: 0.9rem; display: flex; gap: 1.5rem; flex-wrap: wrap; }
+    .section { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    h2 { font-size: 1.25rem; margin-bottom: 1rem; color: var(--gold-light); display: flex; align-items: center; gap: 0.5rem; }
+    p, li { color: #cbd5e1; font-size: 0.95rem; margin-bottom: 0.75rem; }
+    ul { padding-left: 1.25rem; }
+    .code-block { background: #090d16; border: 1px solid #1e293b; border-radius: 8px; padding: 1rem; font-family: monospace; font-size: 0.85rem; color: #38bdf8; overflow-x: auto; margin: 1rem 0; }
+    .img-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; margin-top: 1rem; }
+    .img-container { background: #000; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; padding: 0.5rem; text-align: center; }
+    .img-container img { max-width: 100%; height: auto; border-radius: 4px; display: block; margin: 0 auto; }
+    .img-caption { margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <span class="badge">Production UI Enhancement</span>
+      <h1>Redesign Download PDF Button & Perfect Icon Alignment</h1>
+      <div class="meta">
+        <span><strong>Branch:</strong> dev &rarr; main</span>
+        <span><strong>Date & Time:</strong> November 30, 2026 (09:36:00 AM IST)</span>
+        <span><strong>Scope:</strong> Loans & Interest Calculator Schedule</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>1. Rationale (Why)</h2>
+      <p>
+        The user reported that the previous "Download PDF" schedule button had a white background that blended directly into the white card surface (making it fail to look like an actionable button) and featured an oversized Material Symbols PDF icon that appeared vertically misaligned with the label text:
+      </p>
+      <ul>
+        <li><strong>Affordance Issue:</strong> A flat white button on a white background lacks visual hierarchy, contrast, and tactile depth.</li>
+        <li><strong>Icon Sizing & Metric Offset:</strong> Material Symbols <code>picture_as_pdf</code> font glyph rendered at <code>14px</code> with font-padding, overpowering the compact <code>11px</code> label text and skewing baseline alignment.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>2. Code & Architecture Breakdown (What)</h2>
+      <p>
+        Updated <code>components/dashboard/loans-interest-view.tsx</code> to establish cohesive button styling and baseline alignment:
+      </p>
+      <ul>
+        <li><strong>Warm Gold Palette:</strong> Replaced flat <code>bg-white</code> with signature gold <code>bg-[#eed885] hover:bg-[#e4cc6e] active:bg-[#dec468]</code>, framed with <code>border border-[#d4af37]/60</code> and soft button shadows (<code>shadow-2xs hover:shadow-xs</code>).</li>
+        <li><strong>Bold Dark Typography:</strong> Applied <code>text-slate-950 font-bold text-xs</code> for maximum contrast and clear CTA perception.</li>
+        <li><strong>Icon Sizing & Centering:</strong> Reduced icon font size to <code>13px</code> with strict <code>line-height: 1</code> and <code>text-amber-900</code>, vertically centered with <code>inline-flex items-center justify-center gap-1.5 leading-none</code>.</li>
+        <li><strong>Action Bar Parity:</strong> Harmonized the top calculator PDF shortcut button to match the identical gold button aesthetics.</li>
+      </ul>
+      <div class="code-block">
+&lt;button
+  type="button"
+  onClick={handleDownloadPDF}
+  className="inline-flex items-center justify-center gap-1.5 h-7 px-2.5 text-xs font-bold text-slate-950 bg-[#eed885] hover:bg-[#e4cc6e] active:bg-[#dec468] border border-[#d4af37]/60 rounded-lg shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer shrink-0"
+  title="Download schedule PDF to share with borrowers"
+&gt;
+  &lt;span
+    className="material-symbols-outlined text-[13px] leading-none shrink-0 text-amber-900 select-none"
+    style={{ fontSize: '13px', lineHeight: 1 }}
+  &gt;
+    picture_as_pdf
+  &lt;/span&gt;
+  &lt;span className="leading-none tracking-tight"&gt;Download PDF&lt;/span&gt;
+&lt;/button&gt;
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>3. Verification & Visual Artifacts</h2>
+      <p>
+        Verified live across viewports using Playwright headless browser testing. Tested contrast, layout integrity, and zero horizontal scroll.
+      </p>
+      <div class="img-grid">
+        <div class="img-container">
+          <img src='data:image/png;base64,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' alt='Button Preview' style='max-width: 400px; margin: 0 auto; display: block;' />
+<p class="img-caption"><strong>Cropped Table Header Button:</strong> Rich gold background, distinct button depth, compact 13px aligned icon.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+
