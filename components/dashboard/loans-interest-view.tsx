@@ -84,9 +84,11 @@ export function LoansInterestView() {
   // Interactive Calculator State (starts clean and resets to default on reload)
   const [simPrincipal, setSimPrincipal] = useState<string>('');
   const [simRate, setSimRate] = useState<string>('');
+  const [simInterestAmount, setSimInterestAmount] = useState<string>('');
   const [simTenure, setSimTenure] = useState<string>('');
   const [isCompound, setIsCompound] = useState<boolean>(false);
   const [showSchedule, setShowSchedule] = useState<boolean>(false);
+  const [lastEdited, setLastEdited] = useState<'rate' | 'amount'>('rate');
 
   // Parsed numeric values for calculation
   const parsedPrincipal = useMemo(() => {
@@ -101,19 +103,80 @@ export function LoansInterestView() {
     return clean ? parseFloat(clean) : 0;
   }, [simRate]);
 
+  const parsedInterestAmount = useMemo(() => {
+    if (!simInterestAmount.trim()) return 0;
+    const clean = simInterestAmount.replace(/[^0-9.]/g, '');
+    return clean ? parseFloat(clean) : 0;
+  }, [simInterestAmount]);
+
   const parsedTenure = useMemo(() => {
     if (!simTenure.trim()) return 0;
     const clean = simTenure.replace(/[^0-9]/g, '');
     return clean ? parseInt(clean, 10) : 0;
   }, [simTenure]);
 
+  // Synchronized Input Handlers
+  const handlePrincipalChange = (val: string) => {
+    const clean = val.replace(/[^0-9]/g, '');
+    setSimPrincipal(clean);
+    const P = clean ? parseFloat(clean) : 0;
+
+    if (P > 0) {
+      if (lastEdited === 'amount') {
+        const amt = simInterestAmount ? parseFloat(simInterestAmount) : 0;
+        if (amt > 0) {
+          const r = (amt / P) * 100;
+          setSimRate(r % 1 === 0 ? r.toString() : parseFloat(r.toFixed(2)).toString());
+        }
+      } else {
+        const r = simRate ? parseFloat(simRate) : 0;
+        if (r > 0) {
+          const amt = P * (r / 100);
+          setSimInterestAmount(amt % 1 === 0 ? amt.toString() : parseFloat(amt.toFixed(2)).toString());
+        }
+      }
+    }
+  };
+
+  const handleRateChange = (val: string) => {
+    const clean = val.replace(/[^0-9.]/g, '');
+    setSimRate(clean);
+    setLastEdited('rate');
+    const r = clean ? parseFloat(clean) : 0;
+    const P = parsedPrincipal;
+
+    if (P > 0 && r > 0) {
+      const amt = P * (r / 100);
+      setSimInterestAmount(amt % 1 === 0 ? amt.toString() : parseFloat(amt.toFixed(2)).toString());
+    } else if (!clean || r === 0) {
+      setSimInterestAmount('');
+    }
+  };
+
+  const handleInterestAmountChange = (val: string) => {
+    const clean = val.replace(/[^0-9.]/g, '');
+    setSimInterestAmount(clean);
+    setLastEdited('amount');
+    const amt = clean ? parseFloat(clean) : 0;
+    const P = parsedPrincipal;
+
+    if (P > 0 && amt > 0) {
+      const r = (amt / P) * 100;
+      setSimRate(r % 1 === 0 ? r.toString() : parseFloat(r.toFixed(2)).toString());
+    } else if (!clean || amt === 0) {
+      setSimRate('');
+    }
+  };
+
   // Handle Reset Calculator (clears all calculator inputs & resets to Simple interest)
   const handleResetCalculator = () => {
     setSimPrincipal('');
     setSimRate('');
+    setSimInterestAmount('');
     setSimTenure('');
     setIsCompound(false);
     setShowSchedule(false);
+    setLastEdited('rate');
     showToast('Calculator reset to Simple Interest');
   };
 
@@ -751,10 +814,15 @@ export function LoansInterestView() {
           </div>
 
           {/* Calculator Inputs Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-4">
-            {/* Loan Amount */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 my-4">
+            {/* 1. Loan Amount */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[11px] text-[#45464d] uppercase font-semibold">Loan Amount</label>
+              <div className="flex justify-between items-center">
+                <label className="text-[11px] text-[#45464d] uppercase font-semibold">Loan Amount</label>
+                <span className="text-[11px] text-[#0f172a] font-semibold">
+                  {parsedPrincipal > 0 ? `₹${Math.round(parsedPrincipal).toLocaleString('en-IN')}` : '₹0'}
+                </span>
+              </div>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#0f172a] font-bold">₹</span>
                 <input
@@ -762,17 +830,14 @@ export function LoansInterestView() {
                   inputMode="numeric"
                   placeholder="0"
                   value={simPrincipal}
-                  onChange={(e) => {
-                    const clean = e.target.value.replace(/[^0-9]/g, '');
-                    setSimPrincipal(clean);
-                  }}
-                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 pl-7 pr-3 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
+                  onChange={(e) => handlePrincipalChange(e.target.value)}
+                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 pl-7 pr-3 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
                 />
               </div>
               <span className="text-[11px] text-[#76777d]">Principal sum</span>
             </div>
 
-            {/* Interest Rate */}
+            {/* 2. Interest Rate (%) */}
             <div className="flex flex-col gap-1.5">
               <div className="flex justify-between items-center">
                 <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Rate</label>
@@ -786,18 +851,38 @@ export function LoansInterestView() {
                   inputMode="decimal"
                   placeholder="0"
                   value={simRate}
-                  onChange={(e) => {
-                    const clean = e.target.value.replace(/[^0-9.]/g, '');
-                    setSimRate(clean);
-                  }}
-                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-3 pr-14 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
+                  onChange={(e) => handleRateChange(e.target.value)}
+                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-3 pr-14 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none">% / mo</span>
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">% / mo</span>
               </div>
-              <span className="text-[11px] text-[#76777d]">Monthly rate</span>
+              <span className="text-[11px] text-[#76777d]">Monthly rate (auto-syncs)</span>
             </div>
 
-            {/* Duration */}
+            {/* 3. Interest Amount (₹ in Number) */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex justify-between items-center">
+                <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Amount</label>
+                <span className="text-[11px] text-[#9a761e] font-semibold">
+                  {parsedInterestAmount > 0 ? `₹${Math.round(parsedInterestAmount).toLocaleString('en-IN')} / mo` : '₹0 / mo'}
+                </span>
+              </div>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#0f172a] font-bold">₹</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={simInterestAmount}
+                  onChange={(e) => handleInterestAmountChange(e.target.value)}
+                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 pl-7 pr-12 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">/ mo</span>
+              </div>
+              <span className="text-[11px] text-[#76777d]">Monthly rupees (auto-syncs)</span>
+            </div>
+
+            {/* 4. Duration */}
             <div className="flex flex-col gap-1.5">
               <div className="flex justify-between items-center">
                 <label className="text-[11px] text-[#45464d] uppercase font-semibold">Duration</label>
@@ -805,8 +890,8 @@ export function LoansInterestView() {
                   {parsedTenure > 0 ? `${parsedTenure} Months` : '0 Months'}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1">
+              <div className="flex items-center gap-1">
+                <div className="relative flex-1 min-w-[55px]">
                   <input
                     type="text"
                     inputMode="numeric"
@@ -816,14 +901,14 @@ export function LoansInterestView() {
                       const clean = e.target.value.replace(/[^0-9]/g, '');
                       setSimTenure(clean);
                     }}
-                    className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-3 pr-10 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
+                    className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-2.5 pr-8 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none">Mo</span>
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[#76777d] pointer-events-none font-medium">Mo</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSimTenure('6')}
-                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                     simTenure === '6' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -832,7 +917,7 @@ export function LoansInterestView() {
                 <button
                   type="button"
                   onClick={() => setSimTenure('12')}
-                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                     simTenure === '12' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -841,7 +926,7 @@ export function LoansInterestView() {
                 <button
                   type="button"
                   onClick={() => setSimTenure('24')}
-                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`h-10 px-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                     simTenure === '24' ? 'bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] font-bold' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
                   }`}
                 >
