@@ -59,7 +59,7 @@ export function MobileHeader() {
           >
             <span className="material-symbols-outlined text-2xl">notifications</span>
             {mounted && unreadNotificationsCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#d4af37] text-slate-950 font-bold text-[9px] flex items-center justify-center ring-2 ring-white">
+              <span className="absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-slate-950 text-white font-extrabold text-[9px] flex items-center justify-center ring-2 ring-white shadow-2xs">
                 {unreadNotificationsCount}
               </span>
             )}
