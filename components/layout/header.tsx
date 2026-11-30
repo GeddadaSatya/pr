@@ -85,7 +85,7 @@ export function Header() {
             >
               <span className="material-symbols-outlined text-xl">notifications</span>
               {mounted && unreadNotificationsCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-slate-950 text-white font-extrabold text-[9px] flex items-center justify-center ring-2 ring-white shadow-2xs">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-slate-950 text-white font-extrabold text-[9px] flex items-center justify-center ring-2 ring-white shadow-xs pointer-events-none">
                   {unreadNotificationsCount}
                 </span>
               )}
