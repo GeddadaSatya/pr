@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { useFinance } from '@/components/context/finance-context';
 import { BorrowerDetailView } from './borrower-detail-view';
 import { AmountDisplay } from '@/components/ui/amount-display';
@@ -218,11 +220,11 @@ export function LoansInterestView() {
     const baseInterest = P * r;
 
     for (let i = 1; i <= m; i++) {
-      const opening = currentBalance;
-      const accruedPreviousInterest = Math.max(0, opening - P);
+      const opening = isCompound ? currentBalance : P;
+      const accruedPreviousInterest = Math.max(0, currentBalance - P);
       const interestOnInterest = isCompound ? accruedPreviousInterest * r : 0;
       const monthTotalInterest = baseInterest + interestOnInterest;
-      const closing = opening + monthTotalInterest;
+      const closing = isCompound ? opening + monthTotalInterest : P + (baseInterest * i);
       currentBalance = closing;
 
       schedule.push({
@@ -286,6 +288,150 @@ export function LoansInterestView() {
       gross,
     };
   }, [parsedPrincipal, parsedRate, parsedTenure, isCompound]);
+
+  // Download Month-by-Month Loan Schedule in PDF
+  const handleDownloadPDF = () => {
+    if (parsedPrincipal <= 0 || parsedTenure <= 0) {
+      showToast('Please enter Loan Amount and Duration first');
+      return;
+    }
+
+    try {
+      const doc = new jsPDF();
+      const P = parsedPrincipal;
+      const m = parsedTenure;
+
+      // 1. Header & Brand Emblem
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42); // slate-900
+      doc.text('PERSONAL TRACKER', 14, 18);
+
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(180, 142, 40); // gold
+      doc.text('SOVEREIGN WEALTH & LENDING SUITE', 14, 23);
+
+      doc.setFontSize(13);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`${isCompound ? 'COMPOUND' : 'SIMPLE'} INTEREST REPAYMENT SCHEDULE`, 14, 32);
+
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Generated on: ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}  |  Official Borrower Audit Folio`, 14, 37);
+
+      // 2. Summary Box
+      doc.setDrawColor(226, 232, 240);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(14, 42, 182, 26, 2.5, 2.5, 'FD');
+
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('LOAN PRINCIPAL', 20, 49);
+      doc.text('INTEREST RATE', 80, 49);
+      doc.text('DURATION', 140, 49);
+
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Rs. ${P.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 20, 54);
+      doc.text(`${parsedRate.toFixed(2)}% / month`, 80, 54);
+      doc.text(`${m} Months`, 140, 54);
+
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text('CALCULATION MODE', 20, 60);
+      doc.text('TOTAL INTEREST', 80, 60);
+      doc.text('TOTAL MATURITY RETURN', 140, 60);
+
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(180, 142, 40);
+      doc.text(isCompound ? 'Compound Interest' : 'Simple Interest', 20, 65);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Rs. ${calcResults.totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 80, 65);
+      doc.text(`Rs. ${calcResults.gross.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 140, 65);
+
+      // 3. Schedule Table
+      const tableHead = [['Month', 'Opening Principal', 'Base Int.', 'Compound Interest', 'Total Month Payout', 'Closing Balance']];
+      const tableBody = monthlySchedule.rows.map((row) => [
+        `Month ${row.month}`,
+        `Rs. ${row.opening.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+        `Rs. ${row.baseInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+        row.interestOnInterest > 0
+          ? `+Rs. ${row.interestOnInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+          : isCompound ? 'Rs. 0.00 (Base)' : 'Rs. 0.00',
+        `Rs. ${row.monthTotalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+        `Rs. ${row.closing.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+      ]);
+
+      const runAutoTable = (autoTable as any).default || autoTable;
+      runAutoTable(doc, {
+        startY: 72,
+        head: tableHead,
+        body: tableBody,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [15, 23, 42],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 8,
+          halign: 'center',
+        },
+        styles: {
+          fontSize: 7.5,
+          cellPadding: 3,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
+        columnStyles: {
+          0: { halign: 'left', fontStyle: 'bold' },
+          1: { halign: 'right' },
+          2: { halign: 'right' },
+          3: { halign: 'right', textColor: isCompound ? [5, 150, 105] : [100, 116, 139] },
+          4: { halign: 'right', fontStyle: 'bold', textColor: [180, 142, 40] },
+          5: { halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+        },
+      });
+
+      const finalY = (doc as any).lastAutoTable ? (doc as any).lastAutoTable.finalY + 6 : 180;
+
+      // Formula & Footnotes
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      if (isCompound) {
+        doc.text(`Formula Applied: Rs. ${P.toLocaleString('en-IN')} * (1 + ${parsedRate}%)^${m}`, 14, finalY);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(180, 142, 40);
+        doc.text(`Extra Earned from Compounding: +Rs. ${monthlySchedule.totalInterestOnInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 14, finalY + 5);
+      } else {
+        doc.text(`Formula Applied: Rs. ${P.toLocaleString('en-IN')} + (Rs. ${P.toLocaleString('en-IN')} * ${parsedRate}% * ${m} Months)`, 14, finalY);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(180, 142, 40);
+        doc.text(`Fixed Monthly Income: Rs. ${(P * (parsedRate / 100)).toLocaleString('en-IN', { minimumFractionDigits: 2 })} / month`, 14, finalY + 5);
+      }
+
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'italic');
+      doc.setTextColor(148, 163, 184);
+      doc.text('This repayment schedule is generated by Personal Tracker for private ledger documentation & borrower clarity.', 14, finalY + 13);
+
+      const fileName = `${isCompound ? 'Compound' : 'Simple'}_Interest_Schedule_Rs${Math.round(P)}_${m}M.pdf`;
+      doc.save(fileName);
+      showToast(`Downloaded ${fileName}`);
+    } catch (err: any) {
+      console.error('PDF Generation Error:', err);
+      showToast('Failed to generate PDF');
+    }
+  };
 
   // Aggregate Metrics
   const totalPrincipalLent = useMemo(() => {
@@ -777,7 +923,7 @@ export function LoansInterestView() {
               </div>
             </div>
 
-            {/* Actions: Reset & Simple vs Compound Mode */}
+            {/* Actions: Reset, Simple vs Compound Mode & Download PDF */}
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
@@ -788,6 +934,19 @@ export function LoansInterestView() {
                 <span className="material-symbols-outlined text-sm text-[#9a761e]">restart_alt</span>
                 <span>Reset</span>
               </button>
+
+              {/* Download PDF button if values entered */}
+              {parsedPrincipal > 0 && parsedTenure > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPDF}
+                  className="h-8 px-2.5 rounded-lg border border-[#d4af37]/40 bg-[#fdf8ea] hover:bg-[#fbf4dd] text-[#0f172a] text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                  title="Download Month-by-Month Schedule in PDF"
+                >
+                  <span className="material-symbols-outlined text-sm text-[#b48e28]">picture_as_pdf</span>
+                  <span>PDF</span>
+                </button>
+              )}
 
               {/* Simple vs Compound Mode */}
               <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/60">
@@ -975,7 +1134,7 @@ export function LoansInterestView() {
                     '1st Month Base'
                   )}
                 </span>
-                {isCompound && (
+                {parsedTenure > 0 && (
                   <button
                     type="button"
                     onClick={() => setShowSchedule(!showSchedule)}
@@ -1033,19 +1192,30 @@ export function LoansInterestView() {
             </div>
           </div>
 
-          {/* Month-by-Month Compounding Schedule Table */}
-          {showSchedule && isCompound && (
+          {/* Month-by-Month Compounding / Repayment Schedule Table */}
+          {showSchedule && parsedTenure > 0 && (
             <div className="mt-3 pt-3 border-t border-slate-200 flex flex-col gap-2 animate-in fade-in duration-200 w-full min-w-0 max-w-full">
-              <div className="flex items-center justify-between flex-wrap gap-1">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-sm text-[#9a761e]">table_rows</span>
                   <span className="text-xs font-bold text-[#0f172a]">
-                    Month-by-Month Compounding Breakdown ({parsedTenure} Months)
+                    Month-by-Month {isCompound ? 'Compounding' : 'Repayment'} Breakdown ({parsedTenure} Months)
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-500 font-medium">
-                  Base rate: {parsedRate}% on ₹{parsedPrincipal.toLocaleString('en-IN')} (₹{(parsedPrincipal * (parsedRate / 100)).toLocaleString('en-IN')}/mo)
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-slate-500 font-medium hidden sm:inline">
+                    Base rate: {parsedRate}% on ₹{parsedPrincipal.toLocaleString('en-IN')} (₹{(parsedPrincipal * (parsedRate / 100)).toLocaleString('en-IN')}/mo)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPDF}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+                    title="Download schedule PDF to share with borrowers"
+                  >
+                    <span className="material-symbols-outlined text-[14px] text-amber-700">picture_as_pdf</span>
+                    <span>Download PDF</span>
+                  </button>
+                </div>
               </div>
 
               <div className="overflow-x-auto max-h-52 border border-slate-200 rounded-xl bg-white shadow-2xs w-full max-w-full">
@@ -1054,8 +1224,8 @@ export function LoansInterestView() {
                     <tr>
                       <th className="py-2 px-3 whitespace-nowrap">Month</th>
                       <th className="py-2 px-3 whitespace-nowrap">Opening Principal</th>
-                      <th className="py-2 px-3 whitespace-nowrap">1st Mo Base Int.</th>
-                      <th className="py-2 px-3 text-emerald-800 whitespace-nowrap">+ Int. on Interest</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Base Int.</th>
+                      <th className="py-2 px-3 text-emerald-800 whitespace-nowrap">Compound Interest</th>
                       <th className="py-2 px-3 whitespace-nowrap">Total Month Payout</th>
                       <th className="py-2 px-3 text-right whitespace-nowrap">Closing Balance</th>
                     </tr>
@@ -1076,7 +1246,7 @@ export function LoansInterestView() {
                               <AmountDisplay amount={row.interestOnInterest} prefix="+₹" color="text-emerald-700" size="xs" />
                             </span>
                           ) : (
-                            <span className="text-slate-400 font-normal">₹0.00 (Base)</span>
+                            <span className="text-slate-400 font-normal">₹0.00 {isCompound ? '(Base)' : ''}</span>
                           )}
                         </td>
                         <td className="py-2 px-3 font-bold whitespace-nowrap">
@@ -1092,12 +1262,25 @@ export function LoansInterestView() {
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg bg-[#fdf8ea] border border-[#d4af37]/30 text-[11px] text-[#0f172a] font-medium">
-                <span>
-                  Compound Formula: <code className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-[#d4af37]/30">₹{parsedPrincipal.toLocaleString('en-IN')} × (1 + {parsedRate}%)^{parsedTenure}</code>
-                </span>
-                <span className="font-bold text-[#9a761e]">
-                  Extra Earned from Compounding: +₹{monthlySchedule.totalInterestOnInterest.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
+                {isCompound ? (
+                  <>
+                    <span>
+                      Compound Formula: <code className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-[#d4af37]/30">₹{parsedPrincipal.toLocaleString('en-IN')} × (1 + {parsedRate}%)^{parsedTenure}</code>
+                    </span>
+                    <span className="font-bold text-[#9a761e]">
+                      Extra Earned from Compounding: +₹{monthlySchedule.totalInterestOnInterest.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      Simple Interest Formula: <code className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-[#d4af37]/30">P × (R / 100) × T = ₹{parsedPrincipal.toLocaleString('en-IN')} × {parsedRate}% × {parsedTenure} Mo</code>
+                    </span>
+                    <span className="font-bold text-[#9a761e]">
+                      Total Simple Interest: +₹{calcResults.totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           )}
