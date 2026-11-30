@@ -273,9 +273,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           });
 
           // Rehydrate custom user privacy PIN if previously configured
-          const userSavedPin = localStorage.getItem(`${userKeyPrefix}privacy_pin`) || localStorage.getItem('wt_privacy_pin');
+          const userSavedPin = localStorage.getItem(`${userKeyPrefix}privacy_pin`);
           if (userSavedPin) {
             setPrivacyPinState(userSavedPin);
+          } else {
+            setPrivacyPinState('');
           }
 
           // Check user-scoped storage key with seamless fallback
@@ -342,8 +344,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (isDemoSession) {
         setIsDemoSessionState(true);
         storagePrefixRef.current = 'wt_demo_';
-        const savedDemoPin = localStorage.getItem('wt_demo_privacy_pin') || localStorage.getItem('wt_privacy_pin');
-        if (savedDemoPin) setPrivacyPinState(savedDemoPin);
+        const savedDemoPin = localStorage.getItem('wt_demo_privacy_pin');
+        if (savedDemoPin) {
+          setPrivacyPinState(savedDemoPin);
+        } else {
+          setPrivacyPinState('');
+        }
 
         const loadDemo = <T,>(keySuffix: string, setter: (val: T) => void, fallback: T) => {
           try {
@@ -418,12 +424,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   // Privacy Credential Helpers: User's Account Password by default, or Custom PIN if configured
   const setPrivacyPin = (newPin: string) => {
-    setPrivacyPinState(newPin);
+    const cleanPin = newPin.trim();
+    setPrivacyPinState(cleanPin);
     try {
-      const cleanPin = newPin.trim();
-      const pinKey = `${storagePrefixRef.current}privacy_pin`;
-      localStorage.setItem(pinKey, cleanPin);
-      localStorage.setItem('wt_privacy_pin', cleanPin);
+      const isDemo = typeof document !== 'undefined' && (document.cookie.includes('sovereign_demo_session=true') || isDemoSessionState);
+      if (isDemo) {
+        localStorage.setItem('wt_demo_privacy_pin', cleanPin);
+      } else {
+        const pinKey = `${storagePrefixRef.current}privacy_pin`;
+        localStorage.setItem(pinKey, cleanPin);
+      }
     } catch (e) {}
   };
 
@@ -431,18 +441,28 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     const trimmed = inputPin.trim();
     if (!trimmed) return false;
 
+    const isDemo = typeof document !== 'undefined' && (document.cookie.includes('sovereign_demo_session=true') || isDemoSessionState);
+
+    // Demo Mode Session
+    if (isDemo) {
+      // 1. If user configured a custom PIN, verify against it
+      if (privacyPin && trimmed === privacyPin) {
+        return true;
+      }
+      // 2. Default PIN '12345' (or fallback 'demo') ALWAYS works
+      if (trimmed === '12345' || trimmed.toLowerCase() === 'demo') {
+        return true;
+      }
+      return false;
+    }
+
+    // Real Authenticated Account
     // 1. If user configured a custom PIN, verify against it first
     if (privacyPin && trimmed === privacyPin) {
       return true;
     }
 
-    // 2. Demo mode session: accept demo credential 'demo' immediately
-    const isDemo = typeof document !== 'undefined' && document.cookie.includes('sovereign_demo_session=true');
-    if (isDemo && trimmed.toLowerCase() === 'demo') {
-      return true;
-    }
-
-    // 3. Default: Verify against the user's real account password via Supabase Auth
+    // 2. Default: Verify against the user's real account password via Supabase Auth
     try {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
@@ -465,10 +485,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     const trimmed = accountPassword.trim();
     if (!trimmed) return false;
 
-    // Demo mode session: accept demo password 'demo'
-    const isDemo = typeof document !== 'undefined' && document.cookie.includes('sovereign_demo_session=true');
-    if (isDemo && trimmed.toLowerCase() === 'demo') {
-      return true;
+    const isDemo = typeof document !== 'undefined' && (document.cookie.includes('sovereign_demo_session=true') || isDemoSessionState);
+    if (isDemo) {
+      // Demo mode: authorize with default '12345' or 'demo', OR current custom PIN
+      if (trimmed === '12345' || trimmed.toLowerCase() === 'demo') {
+        return true;
+      }
+      if (privacyPin && trimmed === privacyPin) {
+        return true;
+      }
+      return false;
     }
 
     try {
