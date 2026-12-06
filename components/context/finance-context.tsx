@@ -704,30 +704,58 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {}
   };
 
-  // Privacy Credential Helpers: User's Account Password by default, or Custom PIN if configured
+  // Privacy Credential Helpers: User's Account Password by default, or Custom PIN (salted SHA-256 hash in DB)
+  const hashPrivacyPin = async (pin: string, salt: string): Promise<string> => {
+    try {
+      if (typeof crypto !== 'undefined' && crypto.subtle) {
+        const data = new TextEncoder().encode(`${salt}:${pin}`);
+        const buf = await crypto.subtle.digest('SHA-256', data);
+        const hex = Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        return `sha256:${hex}`;
+      }
+    } catch {}
+    return pin;
+  };
+
   const setPrivacyPin = (newPin: string) => {
     const cleanPin = newPin.trim();
-    setPrivacyPinState(cleanPin);
-    try {
-      const isDemo = typeof document !== 'undefined' && (document.cookie.includes('sovereign_demo_session=true') || isDemoSessionState);
-      if (isDemo) {
+    const isDemo = typeof document !== 'undefined' && (document.cookie.includes('sovereign_demo_session=true') || isDemoSessionState);
+    if (isDemo) {
+      setPrivacyPinState(cleanPin);
+      try {
         localStorage.setItem('wt_demo_privacy_pin', cleanPin);
-      } else {
-        const pinKey = `${storagePrefixRef.current}privacy_pin`;
+      } catch {}
+      return;
+    }
+
+    const userId = authUserIdRef.current;
+    const pinKey = `${storagePrefixRef.current}privacy_pin`;
+    if (!userId) {
+      setPrivacyPinState(cleanPin);
+      try {
         localStorage.setItem(pinKey, cleanPin);
-        const userId = authUserIdRef.current;
-        if (userId) {
-          createClient()
-            .from('profiles')
-            .upsert({
-              id: userId,
-              privacy_pin: cleanPin,
-              updated_at: new Date().toISOString(),
-            })
-            .then(() => {});
-        }
-      }
-    } catch (e) {}
+      } catch {}
+      return;
+    }
+
+    hashPrivacyPin(cleanPin, userId).then((hashed) => {
+      setPrivacyPinState(hashed);
+      try {
+        localStorage.setItem(pinKey, hashed);
+      } catch {}
+      try {
+        createClient()
+          .from('profiles')
+          .upsert({
+            id: userId,
+            privacy_pin: hashed,
+            updated_at: new Date().toISOString(),
+          })
+          .then(() => {});
+      } catch {}
+    });
   };
 
   const verifyPrivacyPin = async (inputPin: string): Promise<boolean> => {
@@ -750,9 +778,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Real Authenticated Account
-    // 1. If user configured a custom PIN, verify against it first
-    if (privacyPin && trimmed === privacyPin) {
-      return true;
+    // 1. If user configured a custom PIN, verify against stored hash (or legacy plain value)
+    if (privacyPin) {
+      if (privacyPin.startsWith('sha256:') && authUserIdRef.current) {
+        const hashedInput = await hashPrivacyPin(trimmed, authUserIdRef.current);
+        if (hashedInput === privacyPin) return true;
+      } else if (trimmed === privacyPin) {
+        return true;
+      }
     }
 
     // 2. Default: Verify against the user's real account password via Supabase Auth
