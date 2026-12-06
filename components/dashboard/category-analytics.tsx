@@ -114,7 +114,7 @@ export function CategoryAnalytics() {
               <button
                 onClick={() => openModal('expense')}
                 type="button"
-                className="w-full h-11 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs hover:shadow transition-all cursor-pointer"
+                className="w-full h-11 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs hover:shadow transition-all cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">add</span>
                 <span>Record First Expense</span>
@@ -295,7 +295,7 @@ export function CategoryAnalytics() {
               <button
                 onClick={() => openModal('expense')}
                 type="button"
-                className="h-10 px-6 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow transition-all cursor-pointer"
+                className="h-10 px-6 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow transition-all cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">add</span>
                 <span>Record First Expense</span>

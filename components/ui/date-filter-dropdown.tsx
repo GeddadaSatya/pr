@@ -409,7 +409,7 @@ export function DateFilterDropdown({
                 <button
                   type="button"
                   onClick={handleApplySingle}
-                  className="w-full h-8.5 bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                  className="w-full h-8.5 bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <span className="material-symbols-outlined text-sm">calendar_month</span>
                   <span>Apply Single Date</span>
@@ -444,7 +444,7 @@ export function DateFilterDropdown({
                 <button
                   type="button"
                   onClick={handleApplyRange}
-                  className="w-full h-8.5 bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                  className="w-full h-8.5 bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <span className="material-symbols-outlined text-sm">date_range</span>
                   <span>Apply Date Range</span>

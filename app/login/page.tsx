@@ -4,6 +4,9 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
+import { AuthIntroOverlay } from '@/components/auth/auth-intro-overlay';
+import { PRBrandLoader } from '@/components/ui/pr-brand-loader';
+import { useTheme } from '@/components/context/theme-context';
 
 export type AuthMode = 'login' | 'forgot' | 'register' | 'invite' | 'reset';
 
@@ -64,6 +67,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
   const [isEmailUnconfirmed, setIsEmailUnconfirmed] = useState(false);
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
   const [registerSubmitted, setRegisterSubmitted] = useState(false);
+  const [authScreenVisible, setAuthScreenVisible] = useState(false);
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   // Sync mode with hash fragment (#forgot, #register, #invite, #reset, #login)
   useEffect(() => {
@@ -436,26 +441,63 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
   };
 
   return (
-    <div className="auth-viewport font-sans antialiased text-slate-800 bg-[#fbfaf6] min-h-screen flex flex-col justify-between selection:bg-amber-100 selection:text-amber-900">
+    <div className="auth-viewport font-sans antialiased text-slate-800 bg-gradient-to-b from-[#fbf3db] via-[#fbfaf6] to-[#f8fafc] lg:bg-none lg:bg-[#fbfaf6] min-h-screen flex flex-col justify-between selection:bg-amber-100 selection:text-amber-900">
+      <AuthIntroOverlay onRevealChange={setAuthScreenVisible} />
+      {/* Floating Top-Right Theme Toggle on Auth Screens */}
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label="Toggle Dark Mode"
+        title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        className={`fixed top-4 right-4 z-30 w-9 h-9 rounded-xl border border-slate-200/80 bg-white/90 hover:bg-white text-slate-700 shadow-xs backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer ${
+          authScreenVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <span className="material-symbols-outlined text-lg">
+          {resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'}
+        </span>
+      </button>
       <style>{`
         @media (min-width: 975px) {
-          html {
+          html:not(.dark) {
             zoom: 1 !important;
             background-color: #fbfaf6 !important;
           }
-          body {
+          html.dark {
+            zoom: 1 !important;
+            background-color: #070d1a !important;
+          }
+          html:not(.dark) body {
             background-color: #fbfaf6 !important;
+            min-height: 100vh !important;
+          }
+          html.dark body {
+            background-color: #070d1a !important;
             min-height: 100vh !important;
           }
         }
       `}</style>
       {/* Main Container */}
-      <div className="flex-1 w-full flex items-center justify-center p-4 sm:p-6 lg:p-12 relative overflow-hidden ambient-glow">
+      <div
+        className={`flex-1 w-full flex flex-col lg:flex-row items-center justify-center px-4 pt-6 pb-4 sm:p-6 lg:p-12 relative overflow-hidden lg:ambient-glow transition-all duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          authScreenVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+        }`}
+      >
+        {/* Mobile Brand Header (Shown only on < lg) */}
+        <div className="lg:hidden w-full max-w-md mx-auto text-center mb-5">
+          <h1 className="font-serif text-[23px] font-extrabold tracking-tight text-slate-900 uppercase">
+            PERSONAL TRACKER
+          </h1>
+          <p className="text-xs font-medium text-[#9a761e] mt-1 tracking-tight">
+            Track Today. Stay Ahead Tomorrow.
+          </p>
+        </div>
+
         {/* Center Layout Wrapper: Perfectly matched height and aligned baselines */}
-        <main className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-stretch">
+        <main className="w-full max-w-md lg:max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-stretch">
           
-          {/* Left Branding Section (Col-span 7): Aligned top-to-bottom with right card */}
-          <section className="lg:col-span-7 flex flex-col justify-between" data-purpose="branding-panel">
+          {/* Left Branding Section (Col-span 7, Desktop only): Aligned top-to-bottom with right card */}
+          <section className="hidden lg:flex lg:col-span-7 flex-col justify-between" data-purpose="branding-panel">
             {/* Top & Main Copy Block */}
             <div>
               {/* Pill Badge */}
@@ -538,43 +580,55 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
           {/* Right Auth Section (Col-span 5): Matches height and alignment perfectly */}
           <section className="lg:col-span-5 flex flex-col justify-between" data-purpose="auth-form-panel">
-            <div className="w-full bg-white rounded-2xl p-7 sm:p-9 border border-slate-100 shadow-[0_4px_30px_rgba(0,0,0,0.03)] h-full flex flex-col justify-between">
+            <div className="w-full bg-white rounded-2xl border border-slate-200/75 lg:border-slate-100 shadow-[0_6px_28px_rgba(15,23,42,0.06)] lg:shadow-[0_4px_30px_rgba(0,0,0,0.03)] h-full flex flex-col justify-between overflow-hidden">
+              {/* Subtle Gold Top Accent Bar (Mobile only) */}
+              <div className="h-[2.5px] w-full bg-gradient-to-r from-[#f5e6b3] via-[#d4af37] to-[#f5e6b3] lg:hidden shrink-0" />
+              <div className="p-6 sm:p-7 lg:p-9 flex-1 flex flex-col justify-between">
               
               {/* Dynamic Header according to selected mode */}
               <div className="flex-1 flex flex-col">
                 <header className="mb-6">
-                  <div className="flex items-center gap-2.5 mb-1.5">
-                    <span className="w-7 h-7 rounded-lg bg-[#fdf9e7] text-[#b48e28] flex items-center justify-center shrink-0 border border-[#fae3bf]">
+                  <div className="flex items-start lg:items-center gap-3.5 lg:gap-2.5 mb-1.5">
+                    <span className="w-11 h-11 lg:w-7 lg:h-7 rounded-xl lg:rounded-lg bg-slate-100/90 lg:bg-[#fdf9e7] text-[#9a761e] lg:text-[#b48e28] flex items-center justify-center shrink-0 border border-slate-200/70 lg:border-[#fae3bf]">
                       {mode === 'login' && (
-                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-5 h-5 lg:w-4 lg:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                         </svg>
                       )}
                       {mode === 'forgot' && (
-                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-5 h-5 lg:w-4 lg:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                         </svg>
                       )}
                       {mode === 'register' && (
-                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-5 h-5 lg:w-4 lg:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                         </svg>
                       )}
                       {(mode === 'invite' || mode === 'reset') && (
-                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-5 h-5 lg:w-4 lg:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                       )}
                     </span>
-                    <h2 className="font-serif text-2xl font-bold text-slate-900 tracking-tight">
-                      {mode === 'login' && 'Sign In'}
-                      {mode === 'forgot' && 'Forgot Password'}
-                      {mode === 'register' && (registerSubmitted ? 'Check Your Email' : 'Create Account')}
-                      {mode === 'invite' && 'Accept Invitation'}
-                      {mode === 'reset' && 'Set New Password'}
-                    </h2>
+                    <div className="flex-1 min-w-0">
+                      <h2 className="font-serif text-xl lg:text-2xl font-bold text-slate-900 tracking-tight">
+                        {mode === 'login' && 'Sign In'}
+                        {mode === 'forgot' && 'Forgot Password'}
+                        {mode === 'register' && (registerSubmitted ? 'Check Your Email' : 'Create Account')}
+                        {mode === 'invite' && 'Accept Invitation'}
+                        {mode === 'reset' && 'Set New Password'}
+                      </h2>
+                      <p className="lg:hidden text-xs text-slate-500 mt-1 leading-relaxed font-sans">
+                        {mode === 'login' && 'Enter your email and password to access your personal tracker.'}
+                        {mode === 'forgot' && 'Enter your email to receive password reset instructions.'}
+                        {mode === 'register' && (registerSubmitted ? 'Verify your email address to access your tracker.' : 'Sign up with your email and password to start tracking.')}
+                        {mode === 'invite' && 'Establish your security password to activate your access.'}
+                        {mode === 'reset' && 'Establish a fresh security password for your personal tracker account.'}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500 pl-9 leading-relaxed font-sans">
+                  <p className="hidden lg:block text-xs text-slate-500 pl-9 leading-relaxed font-sans">
                     {mode === 'login' && 'Enter your email and password to access your personal tracker.'}
                     {mode === 'forgot' && 'Enter your email to receive password reset instructions.'}
                     {mode === 'register' && (registerSubmitted ? 'Verify your email address to access your tracker.' : 'Sign up with your email and password to start tracking.')}
@@ -692,7 +746,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                     <div className="pt-1 flex flex-col gap-2.5">
                       <button
-                        className="w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -714,7 +768,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       <button
                         type="button"
                         onClick={handleDemoAccess}
-                        className="w-full inline-flex justify-center items-center gap-2 py-2 px-4 rounded-xl border border-slate-200/90 bg-[#fafafa] hover:bg-slate-100 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
+                        className="hidden lg:inline-flex w-full justify-center items-center gap-2 py-2 px-4 rounded-xl border border-slate-200/90 bg-[#fafafa] hover:bg-slate-100 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
                       >
                         <svg className="w-4 h-4 text-[#b48e28]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="10" strokeWidth="1.8" />
@@ -742,7 +796,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       <button
                         type="button"
                         onClick={() => switchMode('login')}
-                        className="mt-3 w-full py-2.5 px-4 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition flex items-center justify-center gap-2 cursor-pointer"
+                        className="mt-3 w-full py-2.5 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <span>Return to Sign In</span>
                       </button>
@@ -773,7 +827,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                       <div className="pt-1">
                         <button
-                          className="w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                           type="submit"
                           disabled={loading}
                         >
@@ -813,7 +867,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       <button
                         type="button"
                         onClick={() => switchMode('login')}
-                        className="mt-2 w-full py-2.5 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all cursor-pointer"
+                        className="mt-2 w-full py-2.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all cursor-pointer"
                       >
                         Proceed to Sign In
                       </button>
@@ -921,7 +975,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                       <div className="pt-1">
                         <button
-                          className="w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                           type="submit"
                           disabled={loading}
                         >
@@ -1017,7 +1071,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                     <div className="pt-1">
                       <button
-                        className="w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -1112,7 +1166,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                     <div className="pt-1">
                       <button
-                        className="w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -1202,6 +1256,32 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                   </p>
                 )}
               </div>
+              </div>
+            </div>
+
+            {/* Mobile 3-Column Feature Strip (Shown only on < lg) */}
+            <div className="lg:hidden grid grid-cols-3 gap-2.5 mt-4">
+              <div className="rounded-xl bg-white border border-slate-200/75 py-3 px-2 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex flex-col items-center justify-center gap-1.5 text-center">
+                <svg aria-hidden="true" className="w-4 h-4 text-[#9a761e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+                  <path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+                </svg>
+                <span className="text-[11px] font-medium text-slate-700">Clarity</span>
+              </div>
+
+              <div className="rounded-xl bg-white border border-slate-200/75 py-3 px-2 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex flex-col items-center justify-center gap-1.5 text-center">
+                <svg aria-hidden="true" className="w-4 h-4 text-[#9a761e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+                <span className="text-[11px] font-medium text-slate-700">Control</span>
+              </div>
+
+              <div className="rounded-xl bg-white border border-slate-200/75 py-3 px-2 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex flex-col items-center justify-center gap-1.5 text-center">
+                <svg aria-hidden="true" className="w-4 h-4 text-[#9a761e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+                <span className="text-[11px] font-medium text-slate-700">Confidence</span>
+              </div>
             </div>
           </section>
 
@@ -1209,19 +1289,31 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
       </div>
 
       {/* Page Footer */}
-      <footer className="w-full py-6 px-4 text-center border-t border-[#ede9dd]/70 bg-transparent" data-purpose="site-footer">
-        <div className="max-w-xl mx-auto flex flex-col items-center justify-center space-y-2">
-          {/* Security Badge */}
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+      <footer
+        className={`w-full py-6 px-4 text-center lg:border-t lg:border-[#ede9dd]/70 bg-transparent transition-opacity duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          authScreenVisible ? 'opacity-100' : 'opacity-0'
+        }`}
+        data-purpose="site-footer"
+      >
+        <div className="max-w-xl mx-auto flex flex-col items-center justify-center space-y-2.5 lg:space-y-2">
+          {/* Security Badge - Mobile Pill Style */}
+          <div className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] font-medium text-slate-700">
+            <svg aria-hidden="true" className="w-3.5 h-3.5 text-[#9a761e]" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+            </svg>
+            <span>Private &amp; Secure Ledger</span>
+          </div>
+          {/* Security Badge - Desktop Style */}
+          <div className="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
             <svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
               <path clipRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" fillRule="evenodd" />
             </svg>
             <span>Private &amp; Secure Ledger</span>
           </div>
           {/* Copyright Notice */}
-          <p className="text-xs text-slate-500 font-normal">© 2026 Personal Tracker. All rights reserved.</p>
+          <p className="text-[11px] lg:text-xs text-slate-500 font-normal">© 2026 Personal Tracker. All rights reserved.</p>
           {/* Legal Links */}
-          <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
+          <div className="flex items-center gap-2.5 lg:gap-3 text-[11px] lg:text-xs text-slate-500 font-medium">
             <a className="hover:text-slate-700 transition" href="#privacy">Privacy Policy</a>
             <span>•</span>
             <a className="hover:text-slate-700 transition" href="#terms">Terms of Service</a>
@@ -1236,11 +1328,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-[#fbfaf6] flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-[#d4af37] border-t-transparent rounded-full animate-spin" />
-      </div>
-    }>
+    <Suspense fallback={<PRBrandLoader variant="compact" theme="light" />}>
       <UnifiedAuthContainer defaultMode="login" />
     </Suspense>
   );

@@ -58,7 +58,7 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
   const netDaily = todayInflow - todayOutflow;
 
   return (
-    <div className="w-full flex flex-col gap-2.5" id="daily-cash-pulse-section">
+    <div data-tour="ov-cash-pulse" className="w-full flex flex-col gap-2.5" id="daily-cash-pulse-section">
       {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-2">
         <div className="flex items-center gap-1.5">
@@ -296,6 +296,7 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
           >
             {/* Quick "+ Log Recoverable" Button */}
             <button
+              data-tour="ov-log-recoverable"
               type="button"
               onClick={(e) => {
                 e.stopPropagation();

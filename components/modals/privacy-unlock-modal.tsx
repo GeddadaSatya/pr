@@ -289,7 +289,7 @@ export function PrivacyUnlockModal() {
             <button
               type="submit"
               disabled={isVerifying}
-              className="w-full h-11 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1 disabled:opacity-60"
+              className="w-full h-11 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1 disabled:opacity-60"
             >
               {isVerifying ? (
                 <>
@@ -376,7 +376,7 @@ export function PrivacyUnlockModal() {
               <button
                 type="submit"
                 disabled={isVerifying}
-                className="flex-1 h-10 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
                 {isVerifying ? (
                   <>
@@ -447,7 +447,7 @@ export function PrivacyUnlockModal() {
               </button>
               <button
                 type="submit"
-                className="flex-1 h-10 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span className="material-symbols-outlined text-sm">save</span>
                 <span>Save Custom PIN</span>

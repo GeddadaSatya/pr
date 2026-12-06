@@ -63,11 +63,23 @@ interface FinanceContextType {
   userProfile: UserProfile;
   unreadNotificationsCount: number;
   isDemoSession: boolean;
+  isHydrating: boolean;
   signOut: () => Promise<void>;
 
   // Active navigation
   activeTab: string;
   setActiveTab: (tab: string) => void;
+
+  // Interactive Product Tour
+  activeTourId: string | null;
+  tourLang: 'en' | 'te';
+  voiceEnabled: boolean;
+  completedTours: Record<string, boolean>;
+  startTour: (tourId: string) => void;
+  stopTour: () => void;
+  setTourLang: (lang: 'en' | 'te') => void;
+  toggleVoiceEnabled: () => void;
+  markTourCompleted: (tourId: string) => void;
 
   // Privacy Mode
   privacyMode: boolean;
@@ -190,6 +202,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   // User-scoped persistent storage prefix ref (ensures data is never overwritten or lost on refresh)
   const storagePrefixRef = useRef<string>('wt_');
+  const authUserIdRef = useRef<string | null>(null);
+  const notifChannelRef = useRef<ReturnType<ReturnType<typeof createClient>['channel']> | null>(null);
+
+  const newUuid = (): string => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  };
 
   // Modals & Drawers
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -203,6 +228,27 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // Layout & Navigation State
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
   const [activeTab, setActiveTabState] = useState<string>('overview');
+  const [isHydrating, setIsHydrating] = useState<boolean>(true);
+  const [activeTourId, setActiveTourId] = useState<string | null>(null);
+  const [tourLang, setTourLang] = useState<'en' | 'te'>('en');
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
+  const [completedTours, setCompletedTours] = useState<Record<string, boolean>>({});
+
+  const startTour = (tourId: string) => {
+    setActiveTourId(tourId);
+  };
+
+  const stopTour = () => {
+    setActiveTourId(null);
+  };
+
+  const toggleVoiceEnabled = () => {
+    setVoiceEnabled((prev) => !prev);
+  };
+
+  const markTourCompleted = (tourId: string) => {
+    setCompletedTours((prev) => ({ ...prev, [tourId]: true }));
+  };
 
   const setActiveTab = (tab: string) => {
     setActiveTabState(tab);
@@ -244,6 +290,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
     // If password recovery token is detected in URL hash, bypass dashboard initialization
     if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) {
+      setIsHydrating(false);
       return;
     }
 
@@ -308,32 +355,261 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           loadUserScoped<PeerReceivableItem[]>('peer_receivables', setPeerReceivables, []);
           loadUserScoped<NotificationItem[]>('notifications', setNotifications, []);
 
-          // Background Supabase DB sync if tables exist in PostgreSQL
+          // Full Supabase DB sync across all SaaS tables for authenticated user
+          authUserIdRef.current = user.id;
           try {
-            const { data: dbExpenses, error } = await supabase
-              .from('expenses')
-              .select('*')
-              .eq('user_id', user.id)
-              .order('created_at', { ascending: false });
-            if (!error && dbExpenses && dbExpenses.length > 0) {
-              const mapped: ExpenseItem[] = dbExpenses.map((d: any) => ({
+            const [expRes, payRes, borRes, assetRes, prRes] = await Promise.all([
+              supabase.from('expenses').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+              supabase.from('payables').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+              supabase.from('borrowers').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+              supabase.from('assets').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+              supabase.from('peer_receivables').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+            ]);
+
+            if (!expRes.error && expRes.data && expRes.data.length > 0) {
+              const mapped: ExpenseItem[] = expRes.data.map((d: any) => ({
                 id: d.id,
                 title: d.title,
-                subtitle: d.subtitle,
+                subtitle: d.subtitle || undefined,
                 category: d.category,
-                categoryColor: d.category_color,
+                categoryColor: d.category_color || '#d4af37',
                 paidWith: d.paid_with,
                 amount: parseFloat(d.amount) || 0,
-                receiptUrl: d.receipt_url,
-                tag: d.tag,
-                statusBadge: d.status_badge,
-                icon: d.icon,
-                dateTime: d.date_time,
-                dateKey: d.date_key,
+                receiptUrl: d.receipt_url || undefined,
+                tag: d.tag || undefined,
+                statusBadge: d.status_badge || 'Verified Receipt',
+                icon: d.icon || 'receipt_long',
+                dateTime: d.date_time || 'Today',
+                dateKey: d.date_key || undefined,
               }));
               setExpenses(mapped);
               localStorage.setItem(`${userKeyPrefix}expenses`, JSON.stringify(mapped));
             }
+
+            if (!payRes.error && payRes.data && payRes.data.length > 0) {
+              const mappedPayables: PayableItem[] = payRes.data.map((d: any) => ({
+                id: d.id,
+                creditorName: d.creditor_name,
+                invoiceNote: d.invoice_note || '',
+                amount: parseFloat(d.amount) || 0,
+                dueDate: d.due_date,
+                urgencyBadge: d.urgency_badge || undefined,
+                category: d.category || undefined,
+                beneficiarySub: d.beneficiary_sub || undefined,
+                fullDueDate: d.full_due_date || undefined,
+                dueDateUrgency: d.due_date_urgency || undefined,
+                disbursementRoute: d.disbursement_route || undefined,
+                statusLabel: d.status_label || undefined,
+                actionLabel: d.action_label || undefined,
+                status: d.status === 'paid' ? 'paid' : 'pending',
+                settledAt: d.settled_at || undefined,
+              }));
+              setPayables(mappedPayables);
+              localStorage.setItem(`${userKeyPrefix}payables`, JSON.stringify(mappedPayables));
+            }
+
+            if (!borRes.error && borRes.data && borRes.data.length > 0) {
+              const borrowerIds = borRes.data.map((b: any) => b.id);
+              const [advRes, repRes, docRes] = await Promise.all([
+                supabase.from('loan_advances').select('*').in('borrower_id', borrowerIds).order('created_at', { ascending: false }),
+                supabase.from('loan_repayments').select('*').in('borrower_id', borrowerIds).order('created_at', { ascending: false }),
+                supabase.from('loan_documents').select('*').in('borrower_id', borrowerIds).order('created_at', { ascending: false }),
+              ]);
+              const advMap = new Map<string, LoanAdvance[]>();
+              (advRes.data || []).forEach((a: any) => {
+                const list = advMap.get(a.borrower_id) || [];
+                list.push({
+                  id: a.id,
+                  advanceId: a.advance_code,
+                  agent: a.agent,
+                  issueDate: a.issue_date,
+                  issueAmount: parseFloat(a.issue_amount) || 0,
+                  outstandingTotal: parseFloat(a.outstanding_total) || 0,
+                  total: parseFloat(a.total) || 0,
+                });
+                advMap.set(a.borrower_id, list);
+              });
+              const repMap = new Map<string, LoanRepayment[]>();
+              (repRes.data || []).forEach((r: any) => {
+                const list = repMap.get(r.borrower_id) || [];
+                list.push({
+                  id: r.id,
+                  borrowerId: r.borrower_id,
+                  installmentNum: r.installment_num,
+                  dueDate: r.due_date,
+                  amount: parseFloat(r.amount) || 0,
+                  paymentDate: r.payment_date || undefined,
+                  method: r.method || 'UPI',
+                  referenceId: r.reference_id || undefined,
+                  status: r.status || 'Upcoming',
+                });
+                repMap.set(r.borrower_id, list);
+              });
+              const docMap = new Map<string, LoanDocument[]>();
+              (docRes.data || []).forEach((doc: any) => {
+                const list = docMap.get(doc.borrower_id) || [];
+                list.push({
+                  id: doc.id,
+                  title: doc.title,
+                  type: doc.type || 'PDF Document',
+                  size: doc.size || '1.2 MB',
+                  uploadedBy: doc.uploaded_by || 'User',
+                  uploadDate: doc.upload_date || 'Today',
+                  iconType: doc.icon_type || 'pdf',
+                  fileUrl: doc.file_url || undefined,
+                });
+                docMap.set(doc.borrower_id, list);
+              });
+
+              const mappedBorrowers: BorrowerLoan[] = borRes.data.map((d: any) => ({
+                id: d.id,
+                name: d.name,
+                initials: d.initials,
+                avatarBg: d.avatar_bg || 'bg-[#0f172a]',
+                avatarText: d.avatar_text || 'text-[#d4af37]',
+                badgeNumber: d.badge_number ?? undefined,
+                contactOrNote: d.contact_or_note || '',
+                phone: d.phone || undefined,
+                address: d.address || undefined,
+                borrowerId: d.borrower_id || undefined,
+                principalAmount: parseFloat(d.principal_amount) || 0,
+                paymentMode: d.payment_mode || 'Bank Transfer',
+                paymentModeIcon: d.payment_mode_icon || 'account_balance',
+                dateGiven: d.date_given,
+                interestRate: parseFloat(d.interest_rate) || 0,
+                interestRatePeriod: d.interest_rate_period || 'flat rate',
+                payoutFrequency: d.payout_frequency || 'Monthly Interest Payout',
+                tenureMonths: d.tenure_months ?? 12,
+                termLabel: d.term_label || '12-Month Term',
+                nextDueDate: d.next_due_date || '',
+                nextDueAmount: parseFloat(d.next_due_amount) || 0,
+                dueCountdownText: d.due_countdown_text || undefined,
+                dueCountdownType: d.due_countdown_type || 'normal',
+                receivedAmount: parseFloat(d.received_amount) || 0,
+                totalReceivable: parseFloat(d.total_receivable) || 0,
+                progressPercent: d.progress_percent ?? 0,
+                status: d.status || 'active',
+                statusLabel: d.status_label || 'Active',
+                contractType: d.contract_type || undefined,
+                priorityTag: d.priority_tag || undefined,
+                settlementChannel: d.settlement_channel || undefined,
+                noteTitle: d.note_title || undefined,
+                noteText: d.note_text || undefined,
+                attachmentName: d.attachment_name || undefined,
+                totalSanctioned: parseFloat(d.total_sanctioned) || 0,
+                outstandingBalance: parseFloat(d.outstanding_balance) || 0,
+                repaymentPacing: d.repayment_pacing || '0%',
+                lifetimeCollected: parseFloat(d.lifetime_collected) || 0,
+                advances: advMap.get(d.id) || [],
+                repayments: repMap.get(d.id) || [],
+                documents: docMap.get(d.id) || [],
+              }));
+              setBorrowers(mappedBorrowers);
+              localStorage.setItem(`${userKeyPrefix}borrowers`, JSON.stringify(mappedBorrowers));
+            }
+
+            if (!assetRes.error && assetRes.data && assetRes.data.length > 0) {
+              const mappedAssets: AssetHolding[] = assetRes.data.map((d: any) => ({
+                id: d.id,
+                name: d.name,
+                category: d.category,
+                institution: d.institution,
+                valuation: parseFloat(d.valuation) || 0,
+                annualYieldRate: parseFloat(d.annual_yield_rate) || 0,
+                monthlyYield: parseFloat(d.monthly_yield) || 0,
+                liquidityTier: d.liquidity_tier || 'Instant',
+                accountRef: d.account_ref || '',
+                lastValuationDate: d.last_valuation_date || '',
+                notes: d.notes || undefined,
+              }));
+              setAssets(mappedAssets);
+              localStorage.setItem(`${userKeyPrefix}assets`, JSON.stringify(mappedAssets));
+            }
+
+            if (!prRes.error && prRes.data && prRes.data.length > 0) {
+              const mappedPr: PeerReceivableItem[] = prRes.data.map((d: any) => ({
+                id: d.id,
+                friendName: d.friend_name,
+                amount: parseFloat(d.amount) || 0,
+                dateGiven: d.date_given,
+                dateKey: d.date_key || undefined,
+                paymentMethod: d.payment_method || 'HDFC Bank UPI',
+                note: d.note || undefined,
+                status: d.status === 'received' ? 'received' : 'pending',
+                settledDate: d.settled_date || undefined,
+              }));
+              setPeerReceivables(mappedPr);
+              localStorage.setItem(`${userKeyPrefix}peer_receivables`, JSON.stringify(mappedPr));
+            }
+          } catch {}
+
+          // Sync notifications from Supabase & subscribe to Realtime updates
+          const mapDbNotif = (d: any): NotificationItem => ({
+            id: d.id,
+            title: d.title,
+            description: d.description,
+            type: d.type,
+            severity: d.severity || 'info',
+            timestamp: d.created_at
+              ? new Date(d.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+              : 'Just now',
+            read: Boolean(d.read),
+            actionTab: d.action_tab || undefined,
+          });
+
+          try {
+            const { data: dbNotifs, error: notifErr } = await supabase
+              .from('notifications')
+              .select('*')
+              .eq('user_id', user.id)
+              .order('created_at', { ascending: false });
+            if (!notifErr && dbNotifs) {
+              const mappedNotifs = dbNotifs.map(mapDbNotif);
+              setNotifications((prev) => {
+                const dbIds = new Set(mappedNotifs.map((n) => n.id));
+                const localAuto = prev.filter((n) => n.id.startsWith('auto-') && !dbIds.has(n.id));
+                const combined = [...mappedNotifs, ...localAuto];
+                localStorage.setItem(`${userKeyPrefix}notifications`, JSON.stringify(combined));
+                return combined;
+              });
+            }
+          } catch {}
+
+          try {
+            if (notifChannelRef.current) {
+              supabase.removeChannel(notifChannelRef.current);
+            }
+            notifChannelRef.current = supabase
+              .channel(`notifications-realtime-${user.id}`)
+              .on(
+                'postgres_changes',
+                {
+                  event: '*',
+                  schema: 'public',
+                  table: 'notifications',
+                  filter: `user_id=eq.${user.id}`,
+                },
+                (payload) => {
+                  setNotifications((prev) => {
+                    let next = prev;
+                    if (payload.eventType === 'INSERT' && payload.new) {
+                      const incoming = mapDbNotif(payload.new);
+                      if (!prev.some((n) => n.id === incoming.id)) {
+                        next = [incoming, ...prev];
+                      }
+                    } else if (payload.eventType === 'UPDATE' && payload.new) {
+                      const updated = mapDbNotif(payload.new);
+                      next = prev.map((n) => (n.id === updated.id ? { ...n, ...updated } : n));
+                    } else if (payload.eventType === 'DELETE' && payload.old) {
+                      const oldId = (payload.old as any).id;
+                      next = prev.filter((n) => n.id !== oldId);
+                    }
+                    localStorage.setItem(`${userKeyPrefix}notifications`, JSON.stringify(next));
+                    return next;
+                  });
+                }
+              )
+              .subscribe();
           } catch {}
 
           return;
@@ -396,7 +672,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       loadLocal<NotificationItem[]>('wt_notifications', setNotifications, []);
     };
 
-    initUserData();
+    initUserData().finally(() => setIsHydrating(false));
   }, []);
 
   // Global Ctrl+K / Cmd+K search listener
@@ -561,7 +837,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
     const newExpense: ExpenseItem = {
       ...item,
-      id: item.id || `exp-${Date.now()}`,
+      id: item.id || newUuid(),
       dateTime: item.dateTime || 'Today, Just now',
       dateKey,
       tag: item.tag || `#${item.category.split(' ')[0]}`,
@@ -575,13 +851,15 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    // Background sync to Supabase if tables exist
-    try {
-      const supabase = createClient();
-      supabase.auth.getUser().then(({ data }) => {
-        if (data?.user) {
-          supabase.from('expenses').insert({
-            user_id: data.user.id,
+    // Background sync to Supabase
+    const userId = authUserIdRef.current;
+    if (userId) {
+      try {
+        createClient()
+          .from('expenses')
+          .insert({
+            id: newExpense.id,
+            user_id: userId,
             title: newExpense.title,
             subtitle: newExpense.subtitle || null,
             category: newExpense.category,
@@ -594,10 +872,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             icon: newExpense.icon || 'receipt_long',
             date_time: newExpense.dateTime,
             date_key: newExpense.dateKey,
-          }).then(() => {});
-        }
-      }).catch(() => {});
-    } catch {}
+          })
+          .then(() => {});
+      } catch {}
+    }
   };
 
   const updateExpense = (id: string, updates: Partial<ExpenseItem>) => {
@@ -654,7 +932,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const addPayable = (item: Omit<PayableItem, 'id' | 'status'> & { id?: string }) => {
     const newPayable: PayableItem = {
       ...item,
-      id: item.id || `pay-${Date.now()}`,
+      id: item.id || newUuid(),
       status: 'pending',
       statusLabel: item.statusLabel || 'Due Soon',
       actionLabel: item.actionLabel || 'Settle Now',
@@ -664,6 +942,32 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_payables', updated);
       return updated;
     });
+
+    const userId = authUserIdRef.current;
+    if (userId) {
+      try {
+        createClient()
+          .from('payables')
+          .insert({
+            id: newPayable.id,
+            user_id: userId,
+            creditor_name: newPayable.creditorName,
+            invoice_note: newPayable.invoiceNote || null,
+            amount: newPayable.amount,
+            due_date: newPayable.dueDate,
+            urgency_badge: newPayable.urgencyBadge || null,
+            category: newPayable.category || 'Vendor Liability',
+            beneficiary_sub: newPayable.beneficiarySub || null,
+            full_due_date: newPayable.fullDueDate || null,
+            due_date_urgency: newPayable.dueDateUrgency || null,
+            disbursement_route: newPayable.disbursementRoute || 'Direct Wire (HDFC)',
+            status_label: newPayable.statusLabel || 'Due Soon',
+            action_label: newPayable.actionLabel || 'Settle Now',
+            status: 'pending',
+          })
+          .then(() => {});
+      } catch {}
+    }
   };
 
   const updatePayable = (id: string, updates: Partial<PayableItem>) => {
@@ -673,25 +977,31 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    try {
-      const supabase = createClient();
-      const payload: Record<string, any> = {};
-      if (updates.creditorName !== undefined) payload.creditor_name = updates.creditorName;
-      if (updates.amount !== undefined) payload.amount = updates.amount;
-      if (updates.dueDate !== undefined) payload.due_date = updates.dueDate;
-      if (updates.invoiceNote !== undefined) payload.note = updates.invoiceNote;
-      if (updates.category !== undefined) payload.category = updates.category;
-      if (updates.status !== undefined) payload.status = updates.status;
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        const supabase = createClient();
+        const payload: Record<string, any> = {};
+        if (updates.creditorName !== undefined) payload.creditor_name = updates.creditorName;
+        if (updates.amount !== undefined) payload.amount = updates.amount;
+        if (updates.dueDate !== undefined) payload.due_date = updates.dueDate;
+        if (updates.invoiceNote !== undefined) payload.invoice_note = updates.invoiceNote;
+        if (updates.category !== undefined) payload.category = updates.category;
+        if (updates.status !== undefined) payload.status = updates.status;
+        if (updates.statusLabel !== undefined) payload.status_label = updates.statusLabel;
+        if (updates.actionLabel !== undefined) payload.action_label = updates.actionLabel;
+        if (updates.settledAt !== undefined) payload.settled_at = updates.settledAt;
 
-      if (Object.keys(payload).length > 0) {
-        supabase.from('payables').update(payload).eq('id', id).then(() => {});
-      }
-    } catch {}
+        if (Object.keys(payload).length > 0) {
+          supabase.from('payables').update(payload).eq('id', id).then(() => {});
+        }
+      } catch {}
+    }
   };
 
   const settlePayable = (id: string) => {
     const payable = payables.find((p) => p.id === id);
     if (!payable) return;
+    const settledIso = new Date().toISOString();
 
     // 1. Mark payable as settled
     setPayables((prev) => {
@@ -701,13 +1011,23 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
               ...p,
               status: 'paid' as const,
               statusLabel: 'Settled',
-              settledAt: new Date().toISOString(),
+              settledAt: settledIso,
             }
           : p
       );
       saveLocal('wt_payables', updated);
       return updated;
     });
+
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        createClient()
+          .from('payables')
+          .update({ status: 'paid', status_label: 'Settled', settled_at: settledIso })
+          .eq('id', id)
+          .then(() => {});
+      } catch {}
+    }
 
     // 2. Automatically log an outflow expense so the balance updates everywhere
     const today = new Date();
@@ -740,6 +1060,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_payables', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        createClient().from('payables').delete().eq('id', id).then(() => {});
+      } catch {}
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -779,7 +1104,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
     const newBorrower: BorrowerLoan = {
       ...item,
-      id: item.id || `borrower-${Date.now()}`,
+      id: item.id || newUuid(),
       initials,
       avatarBg: item.avatarBg || 'bg-[#0f172a]',
       avatarText: item.avatarText || 'text-[#d4af37]',
@@ -795,7 +1120,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       lifetimeCollected: item.lifetimeCollected || 0,
       advances: item.advances || [
         {
-          id: `adv-${Date.now()}`,
+          id: newUuid(),
           advanceId: `ADV-${Math.floor(1000 + Math.random() * 9000)}`,
           agent: 'Arjun Sharma (Field Lead)',
           issueDate: new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -814,6 +1139,75 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
+    const userId = authUserIdRef.current;
+    if (userId) {
+      try {
+        const supabase = createClient();
+        supabase
+          .from('borrowers')
+          .insert({
+            id: newBorrower.id,
+            user_id: userId,
+            name: newBorrower.name,
+            initials: newBorrower.initials,
+            avatar_bg: newBorrower.avatarBg,
+            avatar_text: newBorrower.avatarText,
+            badge_number: newBorrower.badgeNumber ?? null,
+            contact_or_note: newBorrower.contactOrNote || null,
+            phone: newBorrower.phone || null,
+            address: newBorrower.address || null,
+            borrower_id: newBorrower.borrowerId || null,
+            principal_amount: newBorrower.principalAmount,
+            payment_mode: newBorrower.paymentMode,
+            payment_mode_icon: newBorrower.paymentModeIcon,
+            date_given: newBorrower.dateGiven,
+            interest_rate: newBorrower.interestRate,
+            interest_rate_period: newBorrower.interestRatePeriod,
+            payout_frequency: newBorrower.payoutFrequency,
+            tenure_months: newBorrower.tenureMonths,
+            term_label: newBorrower.termLabel,
+            next_due_date: newBorrower.nextDueDate || null,
+            next_due_amount: newBorrower.nextDueAmount,
+            due_countdown_text: newBorrower.dueCountdownText || null,
+            due_countdown_type: newBorrower.dueCountdownType || 'normal',
+            received_amount: newBorrower.receivedAmount,
+            total_receivable: newBorrower.totalReceivable,
+            progress_percent: newBorrower.progressPercent,
+            status: newBorrower.status,
+            status_label: newBorrower.statusLabel,
+            contract_type: newBorrower.contractType || null,
+            priority_tag: newBorrower.priorityTag || null,
+            settlement_channel: newBorrower.settlementChannel || null,
+            note_title: newBorrower.noteTitle || null,
+            note_text: newBorrower.noteText || null,
+            attachment_name: newBorrower.attachmentName || null,
+            total_sanctioned: newBorrower.totalSanctioned ?? newBorrower.principalAmount,
+            outstanding_balance: newBorrower.outstandingBalance ?? newBorrower.totalReceivable,
+            repayment_pacing: newBorrower.repaymentPacing || '0%',
+            lifetime_collected: newBorrower.lifetimeCollected ?? 0,
+          })
+          .then(({ error }) => {
+            if (!error && newBorrower.advances?.length) {
+              supabase
+                .from('loan_advances')
+                .insert(
+                  newBorrower.advances.map((a) => ({
+                    id: isUuid(a.id) ? a.id : newUuid(),
+                    borrower_id: newBorrower.id,
+                    advance_code: a.advanceId,
+                    agent: a.agent,
+                    issue_date: a.issueDate,
+                    issue_amount: a.issueAmount,
+                    outstanding_total: a.outstandingTotal,
+                    total: a.total,
+                  }))
+                )
+                .then(() => {});
+            }
+          });
+      } catch {}
+    }
+
     // Also record outflow expense when lending money so day cashflow reflects capital deployment
     addExpense({
       title: `${item.name} (Capital Lent)`,
@@ -822,13 +1216,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       paidWith: item.paymentMode || 'Bank Wire',
       amount: item.principalAmount,
       dateTime: 'Today, Just now',
-      dateKey: '2026-10-28',
-      dateGroup: 'Today, October 28',
+      dateKey: new Date().toISOString().slice(0, 10),
+      dateGroup: 'Today',
     });
   };
 
   const recordLoanRepayment = (borrowerId: string, amount: number, method: string = 'UPI') => {
     let borrowerName = 'Borrower';
+    let createdRep: LoanRepayment | null = null;
+    let borrowerPatch: Record<string, any> | null = null;
+
     setBorrowers((prev) => {
       const updated = prev.map((b) => {
         if (b.id === borrowerId) {
@@ -836,9 +1233,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           const newReceived = Math.min(b.totalReceivable, b.receivedAmount + amount);
           const percent = Math.min(100, Math.round((newReceived / b.totalReceivable) * 100));
           const newOutstanding = Math.max(0, b.totalReceivable - newReceived);
+          const nextStatus = percent >= 100 ? ('paid' as const) : b.status;
+          const nextStatusLabel = percent >= 100 ? 'Fully Settled' : b.statusLabel;
+          const nextLifetime = (b.lifetimeCollected || 0) + amount;
 
-          const newRepayment: LoanRepayment = {
-            id: `rep-${Date.now()}`,
+          createdRep = {
+            id: newUuid(),
             borrowerId,
             installmentNum: (b.repayments?.length || 0) + 1,
             dueDate: new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -849,15 +1249,24 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             status: 'Completed',
           };
 
+          borrowerPatch = {
+            received_amount: newReceived,
+            outstanding_balance: newOutstanding,
+            progress_percent: percent,
+            status: nextStatus,
+            status_label: nextStatusLabel,
+            lifetime_collected: nextLifetime,
+          };
+
           return {
             ...b,
             receivedAmount: newReceived,
             outstandingBalance: newOutstanding,
             progressPercent: percent,
-            status: percent >= 100 ? ('paid' as const) : b.status,
-            statusLabel: percent >= 100 ? 'Fully Settled' : b.statusLabel,
-            lifetimeCollected: (b.lifetimeCollected || 0) + amount,
-            repayments: [newRepayment, ...(b.repayments || [])],
+            status: nextStatus,
+            statusLabel: nextStatusLabel,
+            lifetimeCollected: nextLifetime,
+            repayments: [createdRep, ...(b.repayments || [])],
           };
         }
         return b;
@@ -865,6 +1274,28 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_borrowers', updated);
       return updated;
     });
+
+    if (authUserIdRef.current && isUuid(borrowerId) && createdRep && borrowerPatch) {
+      try {
+        const supabase = createClient();
+        const rep = createdRep as LoanRepayment;
+        supabase
+          .from('loan_repayments')
+          .insert({
+            id: rep.id,
+            borrower_id: borrowerId,
+            installment_num: rep.installmentNum,
+            due_date: rep.dueDate,
+            amount: rep.amount,
+            payment_date: rep.paymentDate || 'Today',
+            method: rep.method || 'UPI',
+            reference_id: rep.referenceId || null,
+            status: 'Completed',
+          })
+          .then(() => {});
+        supabase.from('borrowers').update(borrowerPatch).eq('id', borrowerId).then(() => {});
+      } catch {}
+    }
 
     // Notify user of cash inflow
     addNotification({
@@ -877,17 +1308,29 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addLoanAdvance = (borrowerId: string, advance: Omit<LoanAdvance, 'id'>) => {
+    const advId = newUuid();
+    let borrowerPatch: Record<string, any> | null = null;
     setBorrowers((prev) => {
       const updated = prev.map((b) => {
         if (b.id === borrowerId) {
-          const newAdv: LoanAdvance = { ...advance, id: `adv-${Date.now()}` };
+          const newAdv: LoanAdvance = { ...advance, id: advId };
+          const nextSanctioned = (b.totalSanctioned || 0) + advance.issueAmount;
+          const nextPrincipal = b.principalAmount + advance.issueAmount;
+          const nextReceivable = b.totalReceivable + advance.total;
+          const nextOutstanding = (b.outstandingBalance || 0) + advance.outstandingTotal;
+          borrowerPatch = {
+            total_sanctioned: nextSanctioned,
+            principal_amount: nextPrincipal,
+            total_receivable: nextReceivable,
+            outstanding_balance: nextOutstanding,
+          };
           return {
             ...b,
             advances: [newAdv, ...(b.advances || [])],
-            totalSanctioned: (b.totalSanctioned || 0) + advance.issueAmount,
-            principalAmount: b.principalAmount + advance.issueAmount,
-            totalReceivable: b.totalReceivable + advance.total,
-            outstandingBalance: (b.outstandingBalance || 0) + advance.outstandingTotal,
+            totalSanctioned: nextSanctioned,
+            principalAmount: nextPrincipal,
+            totalReceivable: nextReceivable,
+            outstandingBalance: nextOutstanding,
           };
         }
         return b;
@@ -895,13 +1338,34 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_borrowers', updated);
       return updated;
     });
+
+    if (authUserIdRef.current && isUuid(borrowerId) && borrowerPatch) {
+      try {
+        const supabase = createClient();
+        supabase
+          .from('loan_advances')
+          .insert({
+            id: advId,
+            borrower_id: borrowerId,
+            advance_code: advance.advanceId,
+            agent: advance.agent,
+            issue_date: advance.issueDate,
+            issue_amount: advance.issueAmount,
+            outstanding_total: advance.outstandingTotal,
+            total: advance.total,
+          })
+          .then(() => {});
+        supabase.from('borrowers').update(borrowerPatch).eq('id', borrowerId).then(() => {});
+      } catch {}
+    }
   };
 
   const addLoanDocument = (borrowerId: string, doc: Omit<LoanDocument, 'id'>) => {
+    const docId = newUuid();
     setBorrowers((prev) => {
       const updated = prev.map((b) => {
         if (b.id === borrowerId) {
-          const newDoc: LoanDocument = { ...doc, id: `doc-${Date.now()}` };
+          const newDoc: LoanDocument = { ...doc, id: docId };
           return {
             ...b,
             documents: [newDoc, ...(b.documents || [])],
@@ -912,6 +1376,25 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_borrowers', updated);
       return updated;
     });
+
+    if (authUserIdRef.current && isUuid(borrowerId)) {
+      try {
+        createClient()
+          .from('loan_documents')
+          .insert({
+            id: docId,
+            borrower_id: borrowerId,
+            title: doc.title,
+            type: doc.type,
+            size: doc.size,
+            uploaded_by: doc.uploadedBy,
+            upload_date: doc.uploadDate,
+            icon_type: doc.iconType,
+            file_url: doc.fileUrl || null,
+          })
+          .then(() => {});
+      } catch {}
+    }
   };
 
   const updateBorrowerProfile = (borrowerId: string, updates: Partial<BorrowerLoan>) => {
@@ -920,20 +1403,53 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_borrowers', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(borrowerId)) {
+      try {
+        const payload: Record<string, any> = {};
+        if (updates.name !== undefined) payload.name = updates.name;
+        if (updates.phone !== undefined) payload.phone = updates.phone;
+        if (updates.address !== undefined) payload.address = updates.address;
+        if (updates.principalAmount !== undefined) payload.principal_amount = updates.principalAmount;
+        if (updates.interestRate !== undefined) payload.interest_rate = updates.interestRate;
+        if (updates.nextDueDate !== undefined) payload.next_due_date = updates.nextDueDate;
+        if (updates.contactOrNote !== undefined) payload.contact_or_note = updates.contactOrNote;
+        if (updates.noteText !== undefined) payload.note_text = updates.noteText;
+        if (updates.status !== undefined) payload.status = updates.status;
+        if (updates.statusLabel !== undefined) payload.status_label = updates.statusLabel;
+        if (updates.totalReceivable !== undefined) payload.total_receivable = updates.totalReceivable;
+        if (updates.outstandingBalance !== undefined) payload.outstanding_balance = updates.outstandingBalance;
+        if (Object.keys(payload).length > 0) {
+          createClient().from('borrowers').update(payload).eq('id', borrowerId).then(() => {});
+        }
+      } catch {}
+    }
   };
 
   const toggleBorrowerPaid = (borrowerId: string) => {
+    let borrowerPatch: Record<string, any> | null = null;
     setBorrowers((prev) => {
       const updated = prev.map((b) => {
         if (b.id === borrowerId) {
           const isCurrentlyPaid = b.status === 'paid';
+          const nextStatus = isCurrentlyPaid ? ('active' as const) : ('paid' as const);
+          const nextStatusLabel = isCurrentlyPaid ? 'Active' : 'Fully Settled';
+          const nextPct = isCurrentlyPaid ? 50 : 100;
+          const nextRec = isCurrentlyPaid ? Math.round(b.totalReceivable / 2) : b.totalReceivable;
+          const nextOut = isCurrentlyPaid ? Math.round(b.totalReceivable / 2) : 0;
+          borrowerPatch = {
+            status: nextStatus,
+            status_label: nextStatusLabel,
+            progress_percent: nextPct,
+            received_amount: nextRec,
+            outstanding_balance: nextOut,
+          };
           return {
             ...b,
-            status: isCurrentlyPaid ? ('active' as const) : ('paid' as const),
-            statusLabel: isCurrentlyPaid ? 'Active' : 'Fully Settled',
-            progressPercent: isCurrentlyPaid ? 50 : 100,
-            receivedAmount: isCurrentlyPaid ? Math.round(b.totalReceivable / 2) : b.totalReceivable,
-            outstandingBalance: isCurrentlyPaid ? Math.round(b.totalReceivable / 2) : 0,
+            status: nextStatus,
+            statusLabel: nextStatusLabel,
+            progressPercent: nextPct,
+            receivedAmount: nextRec,
+            outstandingBalance: nextOut,
           };
         }
         return b;
@@ -941,6 +1457,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_borrowers', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(borrowerId) && borrowerPatch) {
+      try {
+        createClient().from('borrowers').update(borrowerPatch).eq('id', borrowerId).then(() => {});
+      } catch {}
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -951,7 +1472,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     const monthlyYield = (item.valuation * (yieldRate / 100)) / 12;
     const newAsset: AssetHolding = {
       ...item,
-      id: item.id || `asset-${Date.now()}`,
+      id: item.id || newUuid(),
       monthlyYield,
       lastValuationDate: item.lastValuationDate || new Date().toISOString().slice(0, 10),
     };
@@ -960,6 +1481,29 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_assets', updated);
       return updated;
     });
+
+    const userId = authUserIdRef.current;
+    if (userId) {
+      try {
+        createClient()
+          .from('assets')
+          .insert({
+            id: newAsset.id,
+            user_id: userId,
+            name: newAsset.name,
+            category: newAsset.category,
+            institution: newAsset.institution,
+            valuation: newAsset.valuation,
+            annual_yield_rate: newAsset.annualYieldRate,
+            monthly_yield: newAsset.monthlyYield,
+            liquidity_tier: newAsset.liquidityTier,
+            account_ref: newAsset.accountRef || null,
+            last_valuation_date: newAsset.lastValuationDate,
+            notes: newAsset.notes || null,
+          })
+          .then(() => {});
+      } catch {}
+    }
 
     addNotification({
       title: `New Asset Registered: ${item.name}`,
@@ -971,15 +1515,29 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateAsset = (id: string, updates: Partial<AssetHolding>) => {
+    let syncedPayload: Record<string, any> | null = null;
     setAssets((prev) => {
       const updated = prev.map((a) => {
         if (a.id === id) {
           const merged = { ...a, ...updates };
           const monthlyYield = (merged.valuation * (merged.annualYieldRate / 100)) / 12;
+          const nextDate = updates.lastValuationDate || new Date().toISOString().slice(0, 10);
+          syncedPayload = {
+            name: merged.name,
+            category: merged.category,
+            institution: merged.institution,
+            valuation: merged.valuation,
+            annual_yield_rate: merged.annualYieldRate,
+            monthly_yield: monthlyYield,
+            liquidity_tier: merged.liquidityTier,
+            account_ref: merged.accountRef || null,
+            last_valuation_date: nextDate,
+            notes: merged.notes || null,
+          };
           return {
             ...merged,
             monthlyYield,
-            lastValuationDate: updates.lastValuationDate || new Date().toISOString().slice(0, 10),
+            lastValuationDate: nextDate,
           };
         }
         return a;
@@ -987,18 +1545,31 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_assets', updated);
       return updated;
     });
+
+    if (authUserIdRef.current && isUuid(id) && syncedPayload) {
+      try {
+        createClient().from('assets').update(syncedPayload).eq('id', id).then(() => {});
+      } catch {}
+    }
   };
 
   const updateAssetValuation = (id: string, newValuation: number) => {
+    let syncedPayload: Record<string, any> | null = null;
     setAssets((prev) => {
       const updated = prev.map((a) => {
         if (a.id === id) {
           const monthlyYield = (newValuation * (a.annualYieldRate / 100)) / 12;
+          const nextDate = new Date().toISOString().slice(0, 10);
+          syncedPayload = {
+            valuation: newValuation,
+            monthly_yield: monthlyYield,
+            last_valuation_date: nextDate,
+          };
           return {
             ...a,
             valuation: newValuation,
             monthlyYield,
-            lastValuationDate: new Date().toISOString().slice(0, 10),
+            lastValuationDate: nextDate,
           };
         }
         return a;
@@ -1006,6 +1577,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_assets', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(id) && syncedPayload) {
+      try {
+        createClient().from('assets').update(syncedPayload).eq('id', id).then(() => {});
+      } catch {}
+    }
   };
 
   const deleteAsset = (id: string) => {
@@ -1014,6 +1590,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_assets', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        createClient().from('assets').delete().eq('id', id).then(() => {});
+      } catch {}
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -1022,7 +1603,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const addPeerReceivable = (item: Omit<PeerReceivableItem, 'id' | 'status'>) => {
     const newReceivable: PeerReceivableItem = {
       ...item,
-      id: `pr-${Date.now()}`,
+      id: newUuid(),
       status: 'pending',
     };
     setPeerReceivables((prev) => {
@@ -1030,6 +1611,26 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_peer_receivables', updated);
       return updated;
     });
+
+    const userId = authUserIdRef.current;
+    if (userId) {
+      try {
+        createClient()
+          .from('peer_receivables')
+          .insert({
+            id: newReceivable.id,
+            user_id: userId,
+            friend_name: newReceivable.friendName,
+            amount: newReceivable.amount,
+            date_given: newReceivable.dateGiven,
+            date_key: newReceivable.dateKey || new Date().toISOString().slice(0, 10),
+            payment_method: newReceivable.paymentMethod || 'HDFC Bank UPI',
+            note: newReceivable.note || null,
+            status: 'pending',
+          })
+          .then(() => {});
+      } catch {}
+    }
 
     // Also record outflow expense
     addExpense({
@@ -1039,8 +1640,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       paidWith: item.paymentMethod || 'UPI Transfer',
       amount: item.amount,
       dateTime: 'Today, Just now',
-      dateKey: '2026-10-28',
-      dateGroup: 'Today, October 28',
+      dateKey: item.dateKey || new Date().toISOString().slice(0, 10),
+      dateGroup: 'Today',
     });
   };
 
@@ -1050,6 +1651,21 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_peer_receivables', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        const payload: Record<string, any> = {};
+        if (updates.friendName !== undefined) payload.friend_name = updates.friendName;
+        if (updates.amount !== undefined) payload.amount = updates.amount;
+        if (updates.dateGiven !== undefined) payload.date_given = updates.dateGiven;
+        if (updates.paymentMethod !== undefined) payload.payment_method = updates.paymentMethod;
+        if (updates.note !== undefined) payload.note = updates.note;
+        if (updates.status !== undefined) payload.status = updates.status;
+        if (updates.settledDate !== undefined) payload.settled_date = updates.settledDate;
+        if (Object.keys(payload).length > 0) {
+          createClient().from('peer_receivables').update(payload).eq('id', id).then(() => {});
+        }
+      } catch {}
+    }
   };
 
   const markReceivableReceived = (id: string) => {
@@ -1068,6 +1684,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        createClient()
+          .from('peer_receivables')
+          .update({ status: 'received', settled_date: 'Today' })
+          .eq('id', id)
+          .then(() => {});
+      } catch {}
+    }
+
     addNotification({
       title: `Peer Advance Repaid: ${friendName}`,
       description: `Collected ₹${amt.toLocaleString('en-IN')} return into cash balance.`,
@@ -1078,12 +1704,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   };
 
   // ---------------------------------------------------------------------------
-  // Notifications
+  // Notifications (local + Supabase DB sync when signed in)
   // ---------------------------------------------------------------------------
+  const isUuid = (val: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+
   const addNotification = (item: Omit<NotificationItem, 'id' | 'timestamp' | 'read'>) => {
+    const tempId = `notif-${Date.now()}`;
     const newNotif: NotificationItem = {
       ...item,
-      id: `notif-${Date.now()}`,
+      id: tempId,
       timestamp: 'Just now',
       read: false,
     };
@@ -1092,6 +1722,35 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_notifications', updated);
       return updated;
     });
+
+    const userId = authUserIdRef.current;
+    if (userId) {
+      try {
+        const supabase = createClient();
+        supabase
+          .from('notifications')
+          .insert({
+            user_id: userId,
+            title: item.title,
+            description: item.description,
+            type: item.type,
+            severity: item.severity || 'info',
+            read: false,
+            action_tab: item.actionTab || null,
+          })
+          .select('id')
+          .single()
+          .then(({ data }) => {
+            if (data?.id) {
+              setNotifications((prev) => {
+                const swapped = prev.map((n) => (n.id === tempId ? { ...n, id: data.id } : n));
+                saveLocal('wt_notifications', swapped);
+                return swapped;
+              });
+            }
+          });
+      } catch {}
+    }
   };
 
   const markNotificationRead = (id: string) => {
@@ -1100,6 +1759,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_notifications', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        createClient().from('notifications').update({ read: true }).eq('id', id).then(() => {});
+      } catch {}
+    }
   };
 
   const markAllNotificationsRead = () => {
@@ -1108,15 +1772,149 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       saveLocal('wt_notifications', updated);
       return updated;
     });
+    const userId = authUserIdRef.current;
+    if (userId) {
+      try {
+        createClient()
+          .from('notifications')
+          .update({ read: true })
+          .eq('user_id', userId)
+          .eq('read', false)
+          .then(() => {});
+      } catch {}
+    }
   };
 
   const dismissNotification = (id: string) => {
+    if (id.startsWith('auto-')) {
+      try {
+        const key = `${storagePrefixRef.current}dismissed_notifications`;
+        const raw = localStorage.getItem(key);
+        const list: string[] = raw ? JSON.parse(raw) : [];
+        if (!list.includes(id)) {
+          localStorage.setItem(key, JSON.stringify([...list, id]));
+        }
+      } catch {}
+    }
     setNotifications((prev) => {
       const updated = prev.filter((n) => n.id !== id);
       saveLocal('wt_notifications', updated);
       return updated;
     });
+    if (authUserIdRef.current && isUuid(id)) {
+      try {
+        createClient().from('notifications').delete().eq('id', id).then(() => {});
+      } catch {}
+    }
   };
+
+  // Auto-generate & sync real notifications for pending Payables (Dues) and active Loan Installments
+  useEffect(() => {
+    if (isHydrating) return;
+
+    let dismissedIds: string[] = [];
+    try {
+      const raw = localStorage.getItem(`${storagePrefixRef.current}dismissed_notifications`);
+      dismissedIds = raw ? JSON.parse(raw) : [];
+    } catch {
+      dismissedIds = [];
+    }
+
+    setNotifications((prev) => {
+      const existingById = new Map(prev.map((n) => [n.id, n]));
+      const manualNotifs = prev.filter(
+        (n) => !n.id.startsWith('auto-due-') && !n.id.startsWith('auto-inst-')
+      );
+
+      const autoDueNotifs: NotificationItem[] = payables
+        .filter((p) => p.status !== 'paid')
+        .filter((p) => {
+          const id = `auto-due-${p.id}`;
+          if (dismissedIds.includes(id)) return false;
+          const nameLower = p.creditorName.toLowerCase();
+          return !manualNotifs.some((m) => m.title.toLowerCase().includes(nameLower));
+        })
+        .map((p) => {
+          const id = `auto-due-${p.id}`;
+          const existing = existingById.get(id);
+          const isAch =
+            p.statusLabel === 'Scheduled ACH' || p.urgencyBadge?.toLowerCase().includes('ach');
+          const isUrgent =
+            p.statusLabel === 'Due Soon' || p.urgencyBadge?.toLowerCase().includes('due');
+          return {
+            id,
+            title: isAch
+              ? `${p.creditorName} Automated ACH Scheduled`
+              : p.urgencyBadge
+              ? `${p.creditorName} (${p.urgencyBadge})`
+              : `${p.creditorName} Payment Due Soon`,
+            description: `${isAch ? 'Pre-authorized release' : 'Pending payable'} of ₹${p.amount.toLocaleString(
+              'en-IN',
+              { minimumFractionDigits: 2 }
+            )} is due on ${p.dueDate}${p.invoiceNote ? ` (${p.invoiceNote})` : ''}.`,
+            type: 'due_alert',
+            severity: isUrgent ? 'high' : 'medium',
+            timestamp: existing?.timestamp || 'Just now',
+            read: existing?.read ?? false,
+            actionTab: 'payables',
+          };
+        });
+
+      const autoInstNotifs: NotificationItem[] = borrowers
+        .filter((b) => b.status !== 'paid')
+        .filter((b) => {
+          const id = `auto-inst-${b.id}`;
+          if (dismissedIds.includes(id)) return false;
+          const nameLower = b.name.toLowerCase();
+          return !manualNotifs.some((m) => m.title.toLowerCase().includes(nameLower));
+        })
+        .map((b) => {
+          const id = `auto-inst-${b.id}`;
+          const existing = existingById.get(id);
+          const installmentAmt =
+            Math.round((b.principalAmount * (b.interestRate / 100)) / (b.tenureMonths || 12)) ||
+            b.outstandingBalance ||
+            b.principalAmount;
+          const isUrgent =
+            b.status === 'grace' ||
+            b.statusLabel?.toLowerCase().includes('overdue') ||
+            b.statusLabel?.toLowerCase().includes('grace');
+          return {
+            id,
+            title: isUrgent
+              ? `${b.name} Installment Due (${b.statusLabel || 'Grace Period'})`
+              : `${b.name} Installment Due Soon`,
+            description: `Upcoming installment of ₹${installmentAmt.toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+            })} is scheduled for ${b.nextDueDate || 'next cycle'}${
+              b.contractType ? ` under ${b.contractType}` : ''
+            }.`,
+            type: isUrgent ? 'repayment_due' : 'loan_payment',
+            severity: isUrgent ? 'high' : 'medium',
+            timestamp: existing?.timestamp || 'Just now',
+            read: existing?.read ?? false,
+            actionTab: 'lending',
+          };
+        });
+
+      const merged = [...autoDueNotifs, ...autoInstNotifs, ...manualNotifs];
+      if (
+        merged.length === prev.length &&
+        merged.every(
+          (m, idx) =>
+            prev[idx] &&
+            m.id === prev[idx].id &&
+            m.title === prev[idx].title &&
+            m.description === prev[idx].description &&
+            m.read === prev[idx].read
+        )
+      ) {
+        return prev;
+      }
+      saveLocal('wt_notifications', merged);
+      return merged;
+    });
+  }, [payables, borrowers, isHydrating]);
 
   const unreadNotificationsCount = useMemo(() => {
     return notifications.filter((n) => !n.read).length;
@@ -1257,10 +2055,21 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         userProfile,
         unreadNotificationsCount,
         isDemoSession: isDemoSessionState,
+        isHydrating,
         signOut,
 
         activeTab,
         setActiveTab,
+
+        activeTourId,
+        tourLang,
+        voiceEnabled,
+        completedTours,
+        startTour,
+        stopTour,
+        setTourLang,
+        toggleVoiceEnabled,
+        markTourCompleted,
 
         privacyMode,
         setPrivacyMode,

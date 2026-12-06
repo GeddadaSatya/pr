@@ -96,9 +96,10 @@ export function AssetsHoldingsView() {
         </div>
 
         <button
+          data-tour="assets-add-btn"
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="h-10 px-4 rounded-xl bg-[#eed885] hover:bg-[#dec468] text-[#0f172a] border border-[#d4af37]/30 text-xs md:text-sm font-bold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer self-start sm:self-auto"
+          className="h-10 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-[#0f172a] border border-[#d4af37]/30 text-xs md:text-sm font-bold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer self-start sm:self-auto"
         >
           <span className="material-symbols-outlined text-base">add_circle</span>
           <span>Register New Asset</span>
@@ -106,7 +107,7 @@ export function AssetsHoldingsView() {
       </div>
 
       {/* KPI Cards Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div data-tour="assets-breakdown" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Total Valuation */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
@@ -300,7 +301,7 @@ export function AssetsHoldingsView() {
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm">add</span>
               <span>Add First Asset</span>
@@ -515,7 +516,7 @@ export function AssetsHoldingsView() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#eed885] hover:bg-[#dec468] text-slate-950 font-bold text-xs shadow-2xs cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs cursor-pointer"
                 >
                   Register Asset
                 </button>

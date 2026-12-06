@@ -368,7 +368,7 @@ export function TransactionModal() {
             </button>
             <button
               disabled={savedFeedback}
-              className="px-5 py-2 rounded-lg bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-xs transition-all cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs transition-all cursor-pointer"
               type="submit"
             >
               {savedFeedback ? 'Saved ✓' : 'Save to Ledger'}

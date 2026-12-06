@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Git Push Report — dev | Dark Mode, UX Redesigns &amp; Full Supabase Sync</title>
+  <style>
+    :root {
+      --bg: #070d1a;
+      --card: #0f172a;
+      --surface: #162238;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #e2c04d;
+      --emerald: #6ee7b7;
+      --blue: #93c5fd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 20px 60px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--gold);
+      border-radius: 16px;
+      padding: 28px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(226, 192, 77, 0.14);
+      color: var(--gold);
+      border: 1px solid rgba(226, 192, 77, 0.35);
+    }
+    h1 { font-family: Georgia, serif; font-size: 28px; margin: 12px 0 8px; color: #ffffff; }
+    h2 { font-family: Georgia, serif; font-size: 19px; margin: 0 0 12px; color: #ffffff; }
+    .meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .subcard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .subcard h3 { margin: 0 0 8px; font-size: 14px; color: var(--gold); }
+    ul { margin: 8px 0 0; padding-left: 18px; color: #cbd5e1; font-size: 13px; }
+    li { margin-bottom: 6px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #0b1324;
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--blue);
+    }
+    .ok { color: var(--emerald); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <span class="badge">Git Push Audit Report • dev &rarr; main</span>
+      <h1>Executive Dark Mode, Interactive Tours, UI Redesigns &amp; Full Supabase Sync</h1>
+      <p style="color:#cbd5e1;margin:0;font-size:14px;">
+        Comprehensive release bundling application-wide Dark Mode, English/Telugu Interactive Tours, redesigned User Guide, Help &amp; Support, and Release Notes views, mobile quick-actions cleanup, and complete multi-device Supabase DB + Realtime synchronization.
+      </p>
+      <div class="meta">
+        <span><strong>Branch:</strong> <code>dev</code> (merged cleanly to <code>main</code>)</span>
+        <span><strong>Timestamp:</strong> Dec 06, 2026 • 09:55 AM IST</span>
+        <span><strong>Typecheck:</strong> <span class="ok">npx tsc --noEmit (0 errors)</span></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>1. Rationale (Why)</h2>
+      <ul>
+        <li><strong>Application-Wide Dark Mode:</strong> Deliver a cohesive, high-contrast executive dark theme across every view, modal, drawer, chart, auth screen, and mobile viewport without altering the existing Light theme.</li>
+        <li><strong>Multi-Device SaaS Persistence:</strong> Previously only expenses and uploaded receipts synced to Supabase while payables, borrowers/loans, assets, peer receivables, and notifications remained device-local in <code>localStorage</code>. Wiring all tables + Realtime ensures User A sees identical live data on every device.</li>
+        <li><strong>Documentation &amp; Navigation UX:</strong> Upgraded User Guide (one-per-row expandable envelope accordion with FAQs), Help &amp; Support (live search, FAQ accordion, Priority Ticket form), Release Notes (modern hero + 4-card highlights + vault notice + archive accordion), sidebar hairline alignment, and streamlined 6-item mobile quick-actions menu.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>2. Code &amp; Architecture Breakdown (What)</h2>
+      <div class="grid">
+        <div class="subcard">
+          <h3>Theme &amp; Dark Mode System</h3>
+          <ul>
+            <li><code>components/context/theme-context.tsx</code>: Persistent <code>light | dark | system</code> state (<code>pt_theme_preference</code>).</li>
+            <li><code>app/layout.tsx</code>: Anti-FOUC head script + <code>ThemeProvider</code>.</li>
+            <li><code>app/globals.css</code>: Scoped <code>html.dark</code> design system, SVG chart contrast rules, and hover overrides.</li>
+            <li><code>components/layout/header.tsx</code>, <code>mobile-header.tsx</code>, <code>mobile-nav.tsx</code>, <code>app/login/page.tsx</code>: Top bar toggles &amp; dark mobile dock.</li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <h3>Full Supabase Sync &amp; Migrations</h3>
+          <ul>
+            <li><code>supabase/migrations/20261206000000_notifications_rls_realtime.sql</code>: <code>INSERT</code>/<code>DELETE</code> RLS + Realtime publication for <code>public.notifications</code>.</li>
+            <li><code>supabase/migrations/20261206010000_full_sync_rls_policies.sql</code>: RLS policies for <code>loan_advances</code>, <code>loan_repayments</code>, <code>loan_documents</code>, and <code>profiles</code>.</li>
+            <li><code>supabase/schema.sql</code> &amp; <code>components/context/finance-context.tsx</code>: Parallel initial load, UUID generation, Realtime notifications channel, auto-generated Installment &amp; Due alerts, and write-through CRUD sync for all tables.</li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <h3>UI Redesigns &amp; Interactive Tours</h3>
+          <ul>
+            <li><code>components/dashboard/support-views.tsx</code>: Accordion User Guide with Quick Questions + Help &amp; Support with Search, FAQ Accordion, and Priority Ticket form.</li>
+            <li><code>components/dashboard/version-tracking-view.tsx</code>: Redesigned Release Notes view.</li>
+            <li><code>components/layout/sidebar.tsx</code>: Aligned <code>h-16</code> header divider &amp; removed heavy shadow.</li>
+            <li><code>components/layout/mobile-nav.tsx</code>: 6-item quick-actions menu (removed badges &amp; Ask AI; added Notes &amp; Instant View).</li>
+            <li><code>components/tour/interactive-tour-overlay.tsx</code>, <code>lib/tour-data.ts</code>, <code>public/audio/</code>: Floating interactive tours with EN/TE narration.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. Verification &amp; Deployment Notes</h2>
+      <ul>
+        <li><span class="ok">PASSED:</span> <code>npx tsc --noEmit</code> exited with code 0 after all edits.</li>
+        <li><span class="ok">PASSED:</span> Playwright visual &amp; interactive verification across desktop (<code>1440x900</code>) and mobile (<code>390x844</code>) in both Light and Dark Mode.</li>
+        <li><strong>CI Migration Trigger:</strong> Pushing to <code>dev</code> and <code>main</code> triggers <code>.github/workflows/supabase-migrations.yml</code> to apply the two new SQL migrations automatically.</li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>

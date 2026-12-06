@@ -521,7 +521,7 @@ export function DayLedgerView({
           <button
             type="button"
             onClick={() => openModal('expense')}
-            className="w-full sm:w-auto h-10 px-4 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full sm:w-auto h-10 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">add</span>
             <span>Add Transaction to Ledger</span>

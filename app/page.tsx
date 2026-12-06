@@ -18,17 +18,20 @@ import { ExpenseNotebookView } from '@/components/dashboard/expense-notebook-vie
 import { DayLedgerView } from '@/components/dashboard/day-ledger-view';
 import { AssetsHoldingsView } from '@/components/dashboard/assets-holdings-view';
 import { VersionTrackingView } from '@/components/dashboard/version-tracking-view';
+import { UserGuideView, HelpSupportView } from '@/components/dashboard/support-views';
 import { TransactionModal } from '@/components/modals/transaction-modal';
 import { AuthModal } from '@/components/modals/auth-modal';
 import { PrivacyUnlockModal } from '@/components/modals/privacy-unlock-modal';
 import { SearchModal } from '@/components/modals/search-modal';
 import { NotificationsDrawer } from '@/components/modals/notifications-drawer';
+import { InteractiveTourOverlay } from '@/components/tour/interactive-tour-overlay';
 
 import { useFinance } from '@/components/context/finance-context';
 import { createClient } from '@/utils/supabase/client';
+import { DashboardShimmer } from '@/components/ui/shimmer-skeleton';
 
 function DashboardContent() {
-  const { activeTab, setActiveTab, isCollapsed } = useFinance();
+  const { activeTab, setActiveTab, isCollapsed, isHydrating } = useFinance();
   const [previousTab, setPreviousTab] = useState<'overview' | 'expenses'>('expenses');
   const todayDateKey = new Date().toISOString().slice(0, 10);
   const [selectedDateKey, setSelectedDateKey] = useState(todayDateKey);
@@ -72,14 +75,16 @@ function DashboardContent() {
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
       {/* Main Content Area */}
-      <div className={`pl-0 transition-all duration-300 ease-in-out ${isCollapsed ? 'md:pl-20' : 'md:pl-60'}`}>
+      <div className={`pl-0 transition-all duration-300 ease-in-out ${isCollapsed ? 'md:pl-20' : 'md:pl-[273px]'}`}>
         {/* Top Floating Glass Header (>= 780px) */}
         <Header />
 
         {/* Dashboard Main Canvas */}
         <main className="w-full pt-20 pb-28 md:pt-20 md:pb-12 bg-[#f8fafc] min-h-[calc(100vh-4rem)]">
           <div className="flex flex-col w-full px-4 md:px-0 md:w-[80%] mx-auto gap-5 md:gap-6">
-            {activeTab === 'expenses' ? (
+            {isHydrating ? (
+              <DashboardShimmer />
+            ) : activeTab === 'expenses' ? (
               <ExpenseNotebookView onOpenDayLedger={handleOpenDayLedger} />
             ) : activeTab === 'day-ledger' ? (
               <DayLedgerView
@@ -99,6 +104,10 @@ function DashboardContent() {
               <AssetsHoldingsView />
             ) : activeTab === 'release-notes' || activeTab === 'version-tracking' ? (
               <VersionTrackingView />
+            ) : activeTab === 'user-guide' ? (
+              <UserGuideView />
+            ) : activeTab === 'help-support' ? (
+              <HelpSupportView />
             ) : (
               <>
                 {/* Top Command Strip & Greeting */}
@@ -133,6 +142,7 @@ function DashboardContent() {
       <PrivacyUnlockModal />
       <SearchModal />
       <NotificationsDrawer />
+      <InteractiveTourOverlay />
     </div>
   );
 }

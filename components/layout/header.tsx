@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFinance } from '@/components/context/finance-context';
+import { useTheme } from '@/components/context/theme-context';
 import { createClient } from '@/utils/supabase/client';
 
 export function Header() {
@@ -17,6 +18,7 @@ export function Header() {
     openNotificationsDrawer,
     unreadNotificationsCount,
   } = useFinance();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -56,7 +58,7 @@ export function Header() {
   return (
     <header
       className={`fixed top-0 right-0 h-16 bg-white/90 backdrop-blur-md z-40 border-b border-slate-200 hidden md:block transition-all duration-300 ease-in-out ${
-        isCollapsed ? 'left-20' : 'left-60'
+        isCollapsed ? 'left-20' : 'left-[273px]'
       }`}
     >
       <div className="w-[80%] mx-auto h-16 flex items-center justify-between">
@@ -90,8 +92,21 @@ export function Header() {
                 </span>
               )}
             </button>
+            {/* Theme Toggle (Light / Dark) */}
+            <button
+              onClick={toggleTheme}
+              className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all cursor-pointer shadow-xs"
+              title={mounted && resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label="Toggle Dark Mode"
+              type="button"
+            >
+              <span className="material-symbols-outlined text-lg">
+                {mounted && resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'}
+              </span>
+            </button>
             {/* Privacy Mode Eye Toggle */}
             <button
+              data-tour="header-privacy-eye"
               onClick={requestRevealPrivacy}
               className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-all cursor-pointer shadow-xs ${
                 privacyMode

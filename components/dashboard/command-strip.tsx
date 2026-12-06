@@ -51,11 +51,11 @@ export function CommandStrip() {
         </div>
 
         {/* Sovereign Quick Actions Bar */}
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1 -mx-4 px-4">
+        <div data-tour="ov-quick-actions" className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1 -mx-4 px-4">
           {/* Golden Primary Action */}
           <button
             onClick={() => openModal('expense')}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold shadow-xs hover:shadow active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold shadow-xs hover:shadow active:scale-95 transition-all shrink-0 cursor-pointer"
             type="button"
           >
             <span
@@ -135,7 +135,7 @@ export function CommandStrip() {
             </div>
           </div>
 
-          <div className="flex items-center flex-wrap gap-2">
+          <div data-tour="ov-quick-actions" className="flex items-center flex-wrap gap-2 p-1 rounded-xl">
             <button
               onClick={() => openModal('expense')}
               className="group relative px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-800 hover:border-slate-300 hover:bg-slate-50 transition-all duration-200 flex items-center gap-1.5 shadow-xs cursor-pointer"
@@ -156,7 +156,7 @@ export function CommandStrip() {
 
             <button
               onClick={() => openModal('loan')}
-              className="group relative px-4 py-2 rounded-lg bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold shadow-xs hover:shadow transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
+              className="group relative px-4 py-2 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold shadow-xs hover:shadow transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
               type="button"
             >
               <span className="material-symbols-outlined text-xl">handshake</span>

@@ -116,6 +116,7 @@ export function KpiCarousel() {
       >
         {/* Card 1: Total Property & Assets */}
         <div
+          data-tour="ov-assets-card"
           onClick={() => setActiveTab('assets')}
           className="min-w-[280px] w-[82vw] max-w-[340px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden cursor-pointer hover:border-[#d4af37]/60 transition-colors"
         >
@@ -149,7 +150,7 @@ export function KpiCarousel() {
         </div>
 
         {/* Card 2: Money You Owe (Debts) */}
-        <div className="min-w-[280px] w-[82vw] max-w-[340px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
+        <div data-tour="ov-debts-card" className="min-w-[280px] w-[82vw] max-w-[340px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-red-600"></div>
           <div className="flex justify-between items-start">
             <div className="flex flex-col">

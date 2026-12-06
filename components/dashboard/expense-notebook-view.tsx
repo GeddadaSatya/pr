@@ -293,7 +293,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         <button
           type="button"
           onClick={() => openModal('expense')}
-          className="h-10 px-4 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          className="h-10 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer self-start sm:self-auto"
         >
           <span className="material-symbols-outlined text-base">add</span>
           <span>New Entry</span>
@@ -399,10 +399,6 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
             <h2 className="text-base md:text-lg font-serif font-bold text-slate-900">
               Quick Add Expense
             </h2>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#fef9e7] text-[#b48e28] border border-[#d4af37]/40 flex items-center gap-1">
-              <span>✨</span>
-              <span>AI ASSIST</span>
-            </span>
           </div>
 
           <div className="flex items-center gap-1 text-xs text-amber-800 font-medium">
@@ -422,6 +418,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
               edit_note
             </span>
             <input
+              data-tour="exp-input"
               type="text"
               placeholder="e.g. ₹420 at Cafe with friends via UPI"
               value={quickInput}
@@ -440,8 +437,9 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
           </div>
 
           <button
+            data-tour="exp-save-btn"
             type="submit"
-            className="h-11 px-5 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+            className="h-11 px-5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
           >
             <span>Save Expense</span>
             <span className="material-symbols-outlined text-base">arrow_forward</span>
@@ -449,7 +447,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         </form>
 
         {/* Category Selection Chips (Required for Quick Add) */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100/80">
+        <div data-tour="exp-categories" className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100/80">
           <div className="flex items-center gap-1.5 mr-1">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               SUGGESTED CATEGORIES:
@@ -517,7 +515,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
       </div>
 
       {/* Daily Expense Notebook Section */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 flex flex-col gap-5">
+      <div data-tour="exp-ledger" className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 flex flex-col gap-5">
         {/* Section Header Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
@@ -831,7 +829,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
                   setQuickInput('');
                   setSelectedQuickCategory(null);
                 }}
-                className="w-full sm:w-auto h-9 px-4 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                className="w-full sm:w-auto h-9 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <span>Open New Entry Form</span>
                 <span className="material-symbols-outlined text-xs">arrow_forward</span>

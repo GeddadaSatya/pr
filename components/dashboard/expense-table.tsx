@@ -185,7 +185,7 @@ export function ExpenseTable() {
               <button
                 onClick={() => openModal('expense')}
                 type="button"
-                className="w-full h-11 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                className="w-full h-11 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">edit_note</span>
                 <span>Add Journal Entry</span>
@@ -374,7 +374,7 @@ export function ExpenseTable() {
               <button
                 onClick={() => openModal('expense')}
                 type="button"
-                className="h-10 w-[200px] rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                className="h-10 w-[200px] rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">edit_note</span>
                 <span>Add Journal Entry</span>
@@ -499,12 +499,11 @@ export function ExpenseTable() {
 
                       <td className="py-3 px-4">
                         <span
-                          className="inline-flex items-center justify-center text-center px-3 h-7 rounded-lg text-[11px] font-semibold transition-colors shadow-xs w-[185px]"
-                          style={{
-                            backgroundColor: exp.category.includes('Travel') ? '#fef9e7' : '#f1f5f9',
-                            color: exp.category.includes('Travel') ? '#b48e28' : '#334155',
-                            border: exp.category.includes('Travel') ? '1px solid rgba(212, 175, 55, 0.3)' : '1px solid #e2e8f0',
-                          }}
+                          className={`inline-flex items-center justify-center text-center px-3 h-7 rounded-lg text-[11px] font-semibold transition-colors shadow-xs w-[185px] border ${
+                            exp.category.includes('Travel')
+                              ? 'bg-[#fef9e7] text-[#b48e28] border-[#d4af37]/30'
+                              : 'bg-[#f1f5f9] text-[#334155] border-slate-200'
+                          }`}
                         >
                           {exp.category}
                         </span>

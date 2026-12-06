@@ -251,7 +251,7 @@ export function EditExpenseModal({ expense, onClose, onSaved }: EditExpenseModal
             </button>
             <button
               type="submit"
-              className="flex-1 h-10 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
             >
               <span className="material-symbols-outlined text-sm">save</span>
               <span>Save Changes</span>
@@ -486,7 +486,7 @@ export function EditPayableModal({ payable, onClose, onSaved }: EditPayableModal
             </button>
             <button
               type="submit"
-              className="flex-1 h-10 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
             >
               <span className="material-symbols-outlined text-sm">save</span>
               <span>Save Changes</span>
@@ -727,7 +727,7 @@ export function EditBorrowerModal({ borrower, onClose, onSaved }: EditBorrowerMo
             </button>
             <button
               type="submit"
-              className="flex-1 h-10 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
             >
               <span className="material-symbols-outlined text-sm">save</span>
               <span>Save Loan Terms</span>
@@ -956,7 +956,7 @@ export function EditAssetModal({ asset, onClose, onSaved }: EditAssetModalProps)
             </button>
             <button
               type="submit"
-              className="flex-1 h-10 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
             >
               <span className="material-symbols-outlined text-sm">save</span>
               <span>Save Asset</span>

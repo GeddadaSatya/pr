@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useFinance } from '@/components/context/finance-context';
+import { useTheme } from '@/components/context/theme-context';
 
 export function MobileHeader() {
   const {
@@ -12,6 +13,7 @@ export function MobileHeader() {
     openNotificationsDrawer,
     unreadNotificationsCount,
   } = useFinance();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -26,13 +28,26 @@ export function MobileHeader() {
             <img src="/brand-logo.png" alt="PR Logo" className="w-full h-full object-cover scale-105" />
           </div>
           <div className="flex flex-col">
-            <span className="font-label-caps text-xs text-[#735c00] tracking-widest uppercase font-bold">
+            <span className="font-serif text-xs text-slate-900 tracking-[0.04em] uppercase font-bold">
               PERSONAL TRACKER
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Theme Toggle Button for Mobile Navbar */}
+          <button
+            onClick={toggleTheme}
+            className="w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-slate-950 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+            title={mounted && resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label="Toggle Dark Mode"
+            type="button"
+          >
+            <span className="material-symbols-outlined text-xl">
+              {mounted && resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'}
+            </span>
+          </button>
+
           {/* Privacy Mode Eye Toggle Button for Mobile Navbar */}
           <button
             onClick={requestRevealPrivacy}

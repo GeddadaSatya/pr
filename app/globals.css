@@ -1,9 +1,10 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --breakpoint-md: 975px;
-  --font-serif: 'Newsreader', Georgia, serif;
-  --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
   --color-gold: #d4af37;
   --color-gold-dark: #b48e28;
@@ -58,8 +59,8 @@
 }
 
 :root {
-  --font-newsreader: 'Newsreader', serif;
-  --font-manrope: 'Manrope', sans-serif;
+  --font-newsreader: 'Playfair Display', Georgia, serif;
+  --font-manrope: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-jetbrains: 'JetBrains Mono', monospace;
   --gold: #d4af37;
   --gold-dark: #b48e28;
@@ -98,9 +99,9 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Dedicated numeric KPI display class: uses Newsreader serif matching application signature typography */
+/* Dedicated numeric KPI display class: uses Playfair Display serif matching application signature typography */
 .font-kpi-val {
-  font-family: 'Newsreader', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: 26px;
   line-height: 34px;
   font-weight: 600;
@@ -122,7 +123,7 @@ body {
 
 /* Custom typography classes matching design with strict lining numbers */
 .font-headline-lg-mobile {
-  font-family: 'Newsreader', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: 26px;
   line-height: 34px;
   letter-spacing: -0.01em;
@@ -132,7 +133,7 @@ body {
 }
 
 .font-headline-lg {
-  font-family: 'Newsreader', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: 32px;
   line-height: 40px;
   letter-spacing: -0.015em;
@@ -142,7 +143,7 @@ body {
 }
 
 .font-headline-md {
-  font-family: 'Newsreader', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: 24px;
   line-height: 32px;
   font-weight: 600;
@@ -151,7 +152,7 @@ body {
 }
 
 .font-headline-sm {
-  font-family: 'Newsreader', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: 20px;
   line-height: 28px;
   font-weight: 600;
@@ -160,7 +161,7 @@ body {
 }
 
 .font-title-md {
-  font-family: 'Manrope', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 16px;
   line-height: 24px;
   letter-spacing: 0.01em;
@@ -168,21 +169,21 @@ body {
 }
 
 .font-body-md {
-  font-family: 'Manrope', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 14px;
   line-height: 22px;
   font-weight: 400;
 }
 
 .font-body-sm {
-  font-family: 'Manrope', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 12px;
   line-height: 18px;
   font-weight: 400;
 }
 
 .font-label-caps {
-  font-family: 'Manrope', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 11px;
   line-height: 16px;
   letter-spacing: 0.08em;
@@ -199,12 +200,471 @@ body {
 
 /* Golden Primary Action Button Utility matching Save Expense */
 .btn-gold {
-  background-color: #d4af37;
+  background-color: #e2c04d;
   color: #020617;
   font-weight: 700;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-gold:hover {
-  background-color: #b48e28;
+  background-color: #c9a636;
+}
+
+/* Warm Gold-Tinted & Slate Shimmer Loading Utilities */
+@keyframes shimmerSweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.shimmer-gold {
+  position: relative;
+  overflow: hidden;
+  background-color: #f3efe4;
+}
+
+.shimmer-gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(252, 227, 138, 0.42) 45%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(252, 227, 138, 0.42) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: shimmerSweep 1.55s infinite;
+}
+
+.shimmer-slate {
+  position: relative;
+  overflow: hidden;
+  background-color: #eef2f6;
+}
+
+.shimmer-slate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: shimmerSweep 1.55s infinite;
+}
+
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer.is-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 80%
+  );
+  animation: shimmerSweep 1.15s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-gold::after,
+  .shimmer-slate::after,
+  .btn-shimmer.is-loading::after {
+    animation: none;
+  }
+}
+
+/* Floating Interactive Tour Spotlight & Popover */
+@keyframes tourPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tour-pop-in {
+  animation: tourPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.tour-active-target {
+  position: relative !important;
+  z-index: 60 !important;
+  border-radius: 12px;
+  transition: box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.tour-ring-floating {
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #e2c04d, 0 12px 32px rgba(15, 23, 42, 0.28) !important;
+  background-color: white;
+}
+
+/* ==========================================================================
+   EXECUTIVE DARK MODE SYSTEM (Scoped strictly to html.dark)
+   Light theme (html:not(.dark)) remains 100% untouched.
+   ========================================================================== */
+html.dark {
+  background-color: #070d1a !important;
+  color: #f1f5f9;
+}
+
+html.dark body,
+html.dark:has(.auth-viewport),
+html.dark body:has(.auth-viewport),
+html.dark .auth-viewport {
+  background-color: #070d1a !important;
+  background-image: none !important;
+  color: #f1f5f9;
+}
+
+/* Primary Page & Canvas Backgrounds */
+html.dark .bg-\[\#f8fafc\],
+html.dark .bg-\[\#fbfaf6\],
+html.dark .bg-\[\#fafbfd\] {
+  background-color: #070d1a !important;
+}
+
+/* Glass Top Headers */
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-\[\#f7f9fb\]\/90 {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+}
+
+/* Cards, Sidebar, Modals & Popovers */
+html.dark .bg-white,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70 {
+  background-color: #0f172a !important;
+}
+
+/* Subtle Nested Surfaces */
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-\[\#fafafa\],
+html.dark .bg-\[\#f1f5f9\],
+html.dark .bg-\[\#fefdf8\],
+html.dark .bg-\[\#fcf9f2\] {
+  background-color: #162238 !important;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/90,
+html.dark .bg-slate-100\/80,
+html.dark .bg-slate-100\/70,
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/80,
+html.dark .bg-slate-200\/60,
+html.dark .bg-slate-200\/50 {
+  background-color: #1e293b !important;
+}
+
+html.dark .hover\:bg-white:hover,
+html.dark .hover\:bg-\[\#f8fafc\]:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/80:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50\/60:hover,
+html.dark .hover\:bg-slate-50\/50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-100\/80:hover,
+html.dark .hover\:bg-slate-100\/70:hover,
+html.dark .hover\:bg-slate-200:hover,
+html.dark .hover\:bg-slate-200\/80:hover,
+html.dark .hover\:bg-slate-200\/50:hover {
+  background-color: #24324a !important;
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/75,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/60,
+html.dark .border-slate-200\/40,
+html.dark .border-slate-100,
+html.dark .border-slate-100\/80,
+html.dark .border-\[\#ede7d8\],
+html.dark .border-\[\#ede9dd\]\/70 {
+  border-color: #1e293b !important;
+}
+
+html.dark .border-slate-300 {
+  border-color: #334155 !important;
+}
+
+html.dark .ring-white {
+  --tw-ring-color: #0f172a !important;
+}
+
+/* Typography Contrast Hierarchy */
+html.dark .text-slate-950,
+html.dark .text-slate-900,
+html.dark .text-\[\#0f172a\],
+html.dark .text-\[\#152238\] {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-800,
+html.dark .text-slate-700,
+html.dark .text-\[\#334155\] {
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-\[\#45464d\] {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-\[\#76777d\] {
+  color: #94a3b8 !important;
+}
+
+html.dark .hover\:text-slate-950:hover,
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-800:hover,
+html.dark .hover\:text-slate-700:hover {
+  color: #ffffff !important;
+}
+
+/* Preserve Dark Ink on Gold Buttons & Gold Badges */
+html.dark .btn-gold,
+html.dark .btn-gold *,
+html.dark .bg-\[\#e2c04d\],
+html.dark .bg-\[\#e2c04d\] *,
+html.dark .bg-\[\#d4af37\],
+html.dark .bg-\[\#d4af37\] *,
+html.dark .bg-\[\#eed885\],
+html.dark .bg-\[\#eed885\] * {
+  color: #020617 !important;
+}
+
+/* Preserve Distinct Dark Buttons (e.g. Active Pill / Explore App / Badges) */
+html.dark .bg-slate-900,
+html.dark .bg-slate-950,
+html.dark .bg-\[\#0f172a\] {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html.dark .bg-slate-900 *,
+html.dark .bg-slate-950 *,
+html.dark .bg-\[\#0f172a\] *,
+html.dark .bg-slate-900.text-white,
+html.dark .bg-slate-950.text-white,
+html.dark .bg-\[\#0f172a\].text-white {
+  color: #f8fafc !important;
+}
+
+/* Tinted Status Badges & Soft Highlight Surfaces */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-100,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/20,
+html.dark .bg-teal-50,
+html.dark .bg-\[\#f0fdf4\],
+html.dark .bg-\[\#f0fdf4\]\/80,
+html.dark .hover\:bg-\[\#f0fdf4\]:hover,
+html.dark .hover\:bg-emerald-50:hover,
+html.dark .hover\:bg-emerald-100:hover,
+html.dark .bg-\[\#ecfdf5\],
+html.dark .bg-\[\#f0fdfa\] {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.3) !important;
+}
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700,
+html.dark .text-emerald-600,
+html.dark .text-\[\#047857\],
+html.dark .text-\[\#0f766e\] {
+  color: #6ee7b7 !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-50\/80,
+html.dark .bg-red-50\/50,
+html.dark .bg-red-100,
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/40,
+html.dark .bg-rose-100,
+html.dark .bg-\[\#fdf2f2\],
+html.dark .hover\:bg-red-50:hover,
+html.dark .hover\:bg-red-50\/50:hover,
+html.dark .hover\:bg-red-50\/70:hover,
+html.dark .hover\:bg-red-100\/80:hover,
+html.dark .hover\:bg-rose-50:hover,
+html.dark .hover\:bg-rose-50\/60:hover,
+html.dark .hover\:bg-rose-100:hover {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+  border-color: rgba(239, 68, 68, 0.3) !important;
+}
+html.dark .text-red-800,
+html.dark .text-red-700,
+html.dark .text-red-600,
+html.dark .text-rose-700,
+html.dark .text-rose-600,
+html.dark .text-\[\#7f1d1d\],
+html.dark .text-\[\#991b1b\] {
+  color: #fca5a5 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/40,
+html.dark .bg-\[\#fef9e7\],
+html.dark .bg-\[\#fef8e7\],
+html.dark .bg-\[\#fdf9e7\],
+html.dark .bg-\[\#fdf8ea\],
+html.dark .bg-\[\#fdf6ea\],
+html.dark .bg-\[\#fff7ed\],
+html.dark .hover\:bg-amber-50:hover,
+html.dark .hover\:bg-amber-100:hover,
+html.dark .hover\:bg-\[\#fef9e7\]:hover,
+html.dark .hover\:bg-\[\#fef9e7\]\/50:hover,
+html.dark .hover\:bg-\[\#fdf6ea\]:hover,
+html.dark .hover\:bg-\[\#fdf6ea\]\/30:hover,
+html.dark .hover\:bg-\[\#fdf3ce\]:hover,
+html.dark .hover\:bg-\[\#fbf4dd\]:hover,
+html.dark .hover\:bg-\[\#faeeb8\]:hover {
+  background-color: rgba(226, 192, 77, 0.14) !important;
+  border-color: rgba(226, 192, 77, 0.32) !important;
+}
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700,
+html.dark .text-\[\#9a761e\],
+html.dark .text-\[\#b48e28\],
+html.dark .text-\[\#a36a14\],
+html.dark .text-\[\#c2410c\],
+html.dark .text-\[\#6e4e04\],
+html.dark .text-\[\#735c00\],
+html.dark .text-\[\#745c00\],
+html.dark .text-\[\#78570f\],
+html.dark .text-\[\#8a6508\],
+html.dark .text-\[\#8c6b12\],
+html.dark .text-\[\#946c00\],
+html.dark .text-\[\#946c09\],
+html.dark .text-\[\#94721c\],
+html.dark .text-\[\#b87d22\],
+html.dark .text-\[\#b8860b\] {
+  color: #f3d273 !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/80,
+html.dark .bg-indigo-50,
+html.dark .bg-purple-50,
+html.dark .bg-sky-50,
+html.dark .bg-cyan-50,
+html.dark .bg-\[\#eff6ff\],
+html.dark .bg-\[\#eef2ff\] {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+}
+html.dark .text-blue-800,
+html.dark .text-blue-700,
+html.dark .text-indigo-900,
+html.dark .text-indigo-700,
+html.dark .text-purple-800,
+html.dark .text-purple-700,
+html.dark .text-sky-900,
+html.dark .text-sky-700,
+html.dark .text-\[\#1e40af\],
+html.dark .text-\[\#4338ca\] {
+  color: #93c5fd !important;
+}
+
+/* Form Controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0b1324 !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Shimmer Skeletons in Dark Mode */
+html.dark .shimmer-gold {
+  background-color: #1e293b;
+}
+html.dark .shimmer-gold::after {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(226, 192, 77, 0.18) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+html.dark .shimmer-slate {
+  background-color: #162238;
+}
+html.dark .shimmer-slate::after {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(148, 163, 184, 0.16) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Tour Spotlight Ring in Dark Mode */
+html.dark .tour-ring-floating {
+  box-shadow: 0 0 0 3px #0f172a, 0 0 0 6px #e2c04d, 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  background-color: #0f172a;
+}
+
+/* Charts, Donut Tracks & Dark Segment Visibility */
+html.dark svg circle[stroke="#f1f5f9"],
+html.dark svg line[stroke="#f1f5f9"],
+html.dark svg line[stroke="#f8fafc"] {
+  stroke: #1e293b !important;
+}
+
+html.dark svg line[stroke="#cbd5e1"],
+html.dark svg path[stroke="#cbd5e1"] {
+  stroke: #334155 !important;
+}
+
+html.dark svg circle[stroke="#0f172a"] {
+  stroke: #60a5fa !important;
+}
+
+html.dark [style*="background-color: rgb(15, 23, 42)"],
+html.dark [style*="background-color:#0f172a"] {
+  background-color: #60a5fa !important;
 }

@@ -120,9 +120,10 @@ export function PayablesDuesView() {
 
           {/* Add Bill Standardized Gold Button */}
           <button
+            data-tour="pay-add-btn"
             type="button"
             onClick={() => openModal('due')}
-            className="h-10 px-4 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            className="h-10 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">add</span>
             <span>Add Bill</span>
@@ -254,7 +255,7 @@ export function PayablesDuesView() {
             <button
               type="button"
               onClick={() => openModal('due')}
-              className="h-9 px-3.5 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm">add</span>
               <span>Add Bill</span>
@@ -330,7 +331,7 @@ export function PayablesDuesView() {
       </div>
 
       {/* Card 2: Accounts Payable Master Ledger */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 flex flex-col gap-4">
+      <div data-tour="pay-list" className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 flex flex-col gap-4">
         {/* Header row */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
@@ -381,9 +382,9 @@ export function PayablesDuesView() {
               <colgroup>
                 <col className="w-[20%]" />
                 <col className="w-[16%]" />
+                <col className="w-[13%]" />
                 <col className="w-[14%]" />
-                <col className="w-[16%]" />
-                <col className="w-[11%]" />
+                <col className="w-[14%]" />
                 <col className="w-[10%]" />
                 <col className="w-[13%]" />
               </colgroup>
@@ -466,14 +467,14 @@ export function PayablesDuesView() {
                         {/* Status */}
                         <td className="py-3.5 px-4 text-center">
                           <span
-                            className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shadow-2xs ${
+                            className={`inline-flex items-center justify-center w-[112px] h-7 rounded-lg text-xs font-bold whitespace-nowrap shadow-2xs border ${
                               isPaid
-                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/60'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
                                 : isUrgent
-                                ? 'bg-red-50 text-red-700 border border-red-200/60'
+                                ? 'bg-red-50 text-red-700 border-red-200/80'
                                 : isPreAuth
-                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/60'
-                                : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+                                : 'bg-amber-50 text-amber-800 border-amber-200/80'
                             }`}
                           >
                             {item.statusLabel || (isPaid ? 'Settled' : 'Pending')}
@@ -503,7 +504,7 @@ export function PayablesDuesView() {
                               <button
                                 type="button"
                                 onClick={() => setSettleModalItem(item)}
-                                className="w-[84px] h-7 rounded-lg bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold text-xs shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center"
+                                className="w-[84px] h-7 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center"
                               >
                                 Settle Now
                               </button>
@@ -582,7 +583,7 @@ export function PayablesDuesView() {
       {/* Settle / Review Payable Modal */}
       {settleModalItem && (
         <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6 flex flex-col gap-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 flex flex-col gap-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#b48e28] border border-amber-200/60 flex items-center justify-center">
@@ -635,8 +636,9 @@ export function PayablesDuesView() {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center justify-between gap-2 pt-2">
-              <div className="flex items-center gap-1">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-slate-100">
+              {/* Secondary Utility Actions (Delete & Edit) */}
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -644,9 +646,11 @@ export function PayablesDuesView() {
                     setSettleModalItem(null);
                     showToast(`Removed payable for ${settleModalItem.creditorName}`);
                   }}
-                  className="h-10 px-3 text-red-600 hover:bg-red-50 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                  className="h-10 px-3 rounded-xl border border-red-200/80 bg-red-50/50 hover:bg-red-100/80 text-red-600 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                  title="Delete this payable from ledger"
                 >
-                  Delete Bill
+                  <span className="material-symbols-outlined text-sm">delete</span>
+                  <span>Delete Bill</span>
                 </button>
                 <button
                   type="button"
@@ -655,27 +659,29 @@ export function PayablesDuesView() {
                     setSettleModalItem(null);
                     setEditingPayable(target);
                   }}
-                  className="h-10 px-3 text-slate-700 hover:bg-slate-100 text-xs font-semibold rounded-xl transition-colors cursor-pointer flex items-center gap-1"
+                  className="h-10 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                  title="Edit payable details"
                 >
                   <span className="material-symbols-outlined text-sm">edit</span>
                   <span>Edit Bill</span>
                 </button>
               </div>
 
+              {/* Primary Authorization Actions (Cancel & Settle) */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setSettleModalItem(null)}
-                  className="h-10 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                  className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSettle(settleModalItem)}
-                  className="h-10 px-5 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="h-10 px-4.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-base">check</span>
+                  <span className="material-symbols-outlined text-base">check_circle</span>
                   <span>Authorize &amp; Settle</span>
                 </button>
               </div>

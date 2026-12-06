@@ -12,7 +12,7 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
   const { privacyMode, togglePrivacyMode, openModal, isCollapsed, toggleSidebar, signOut } = useFinance();
 
   const navItems = [
-    { id: 'overview', label: 'Overview & Net Worth', icon: 'insights' },
+    { id: 'overview', label: 'Overview & Net Worth', icon: 'home' },
     { id: 'expenses', label: 'Expense Notebook', icon: 'menu_book' },
     { id: 'payables', label: 'Payables & Dues', icon: 'schedule_send' },
     { id: 'lending', label: 'Loans & Interest Ledger', icon: 'trending_up' },
@@ -21,14 +21,14 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
 
   return (
     <aside
-      className={`fixed left-0 top-0 h-full bg-white border-r border-slate-200 z-50 hidden md:flex flex-col justify-between py-5 shadow-sm overflow-hidden select-none transition-all duration-300 ease-in-out ${
-        isCollapsed ? 'w-20' : 'w-60'
+      className={`fixed left-0 top-0 h-full bg-white border-r border-slate-200 z-50 hidden md:flex flex-col justify-between pb-5 overflow-hidden select-none transition-all duration-300 ease-in-out ${
+        isCollapsed ? 'w-20' : 'w-[273px]'
       }`}
     >
       <div className="flex flex-col w-full overflow-hidden">
-        {/* Top Brand Header Row */}
+        {/* Top Brand Header Row — aligned to h-16 (64px) top bar hairline */}
         <div
-          className={`mb-5 flex items-center overflow-hidden min-h-[40px] transition-all duration-300 ${
+          className={`h-16 border-b border-slate-200 mb-4 flex items-center overflow-hidden shrink-0 transition-all duration-300 ${
             isCollapsed ? 'justify-center px-0' : 'justify-between px-3'
           }`}
         >
@@ -76,13 +76,13 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
               className={`flex flex-col overflow-hidden whitespace-nowrap transition-all duration-300 ease-in-out ${
                 isCollapsed
                   ? 'opacity-0 max-w-0 ml-0 -translate-x-3 pointer-events-none'
-                  : 'opacity-100 max-w-[145px] ml-2.5 translate-x-0'
+                  : 'opacity-100 max-w-[155px] ml-2 translate-x-0'
               }`}
             >
-              <span className="text-xs text-slate-900 tracking-wider leading-tight uppercase font-bold truncate">
-                Personal Tracker
+              <span className="font-serif text-[12px] text-slate-900 tracking-[0.03em] leading-tight uppercase font-bold">
+                PERSONAL TRACKER
               </span>
-              <span className="font-label-sm text-[10px] text-[#b48e28] tracking-widest uppercase font-bold truncate">
+              <span className="font-sans text-[9.5px] text-[#b48e28] tracking-[0.12em] uppercase font-semibold mt-0.5">
                 Wealth Command
               </span>
             </div>
@@ -121,10 +121,10 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
         <div className={`mb-5 flex justify-center overflow-hidden ${isCollapsed ? 'px-0' : 'px-3'}`}>
           <button
             onClick={() => openModal('expense')}
-            className={`h-10 rounded-xl flex items-center bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 font-bold transition-all duration-300 ease-in-out cursor-pointer hover:shadow active:scale-[0.98] overflow-hidden whitespace-nowrap shadow-xs ${
+            className={`h-10 rounded-md flex items-center bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold transition-all duration-300 ease-in-out cursor-pointer hover:shadow active:scale-[0.98] overflow-hidden whitespace-nowrap shadow-xs ${
               isCollapsed
                 ? 'w-10 justify-center px-0'
-                : 'w-full justify-start px-3 gap-2.5'
+                : 'w-full justify-center px-3 gap-2'
             }`}
             title="Add Transaction"
             type="button"
@@ -168,7 +168,7 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
                 onClick={() => setActiveTab(item.id)}
                 title={item.label}
                 type="button"
-                className={`h-10 rounded-xl flex items-center transition-all duration-200 cursor-pointer overflow-hidden whitespace-nowrap relative ${
+                className={`h-10 rounded-md flex items-center transition-all duration-200 cursor-pointer overflow-hidden whitespace-nowrap relative ${
                   isCollapsed ? 'w-11 justify-center px-0' : 'w-full justify-start px-2.5 gap-2.5'
                 } ${
                   isActive
@@ -202,11 +202,69 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
         </nav>
       </div>
 
-      {/* Footer Controls: Privacy Mode, Log Out & Version */}
-      <div className={`pt-4 flex flex-col gap-2.5 overflow-hidden w-full ${isCollapsed ? 'px-0 items-center' : 'px-3'}`}>
+      {/* Footer Controls: User Guide, Help & Support, Privacy Mode, Log Out & Version */}
+      <div className={`pt-4 flex flex-col gap-2 overflow-hidden w-full ${isCollapsed ? 'px-0 items-center' : 'px-3'}`}>
+        {/* User Guide & Help & Support (Positioned right above Privacy Mode) */}
+        <div className={`flex flex-col gap-1 w-full ${isCollapsed ? 'items-center' : ''}`}>
+          <button
+            type="button"
+            onClick={() => setActiveTab('user-guide')}
+            title="User Guide"
+            className={`h-9 rounded-md flex items-center transition-all duration-200 cursor-pointer overflow-hidden whitespace-nowrap ${
+              isCollapsed ? 'w-10 justify-center px-0' : 'w-full justify-start px-2.5 gap-2.5'
+            } ${
+              activeTab === 'user-guide'
+                ? 'bg-slate-100/90 text-slate-900 font-semibold border-l-[3px] border-[#d4af37] shadow-xs'
+                : 'text-slate-600 hover:bg-slate-50 font-medium'
+            }`}
+          >
+            <span
+              className="material-symbols-outlined text-[18px] shrink-0 leading-none"
+              style={{ color: activeTab === 'user-guide' ? '#b48e28' : 'rgb(100, 116, 139)' }}
+            >
+              auto_stories
+            </span>
+            <span
+              className={`text-xs transition-all duration-300 ${
+                isCollapsed ? 'opacity-0 max-w-0 -translate-x-2 pointer-events-none' : 'opacity-100 max-w-[160px] translate-x-0'
+              }`}
+            >
+              User Guide
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('help-support')}
+            title="Help & Support"
+            className={`h-9 rounded-md flex items-center transition-all duration-200 cursor-pointer overflow-hidden whitespace-nowrap ${
+              isCollapsed ? 'w-10 justify-center px-0' : 'w-full justify-start px-2.5 gap-2.5'
+            } ${
+              activeTab === 'help-support'
+                ? 'bg-slate-100/90 text-slate-900 font-semibold border-l-[3px] border-[#d4af37] shadow-xs'
+                : 'text-slate-600 hover:bg-slate-50 font-medium'
+            }`}
+          >
+            <span
+              className="material-symbols-outlined text-[18px] shrink-0 leading-none"
+              style={{ color: activeTab === 'help-support' ? '#b48e28' : 'rgb(100, 116, 139)' }}
+            >
+              help_outline
+            </span>
+            <span
+              className={`text-xs transition-all duration-300 ${
+                isCollapsed ? 'opacity-0 max-w-0 -translate-x-2 pointer-events-none' : 'opacity-100 max-w-[160px] translate-x-0'
+              }`}
+            >
+              Help &amp; Support
+            </span>
+          </button>
+        </div>
+
         {/* Privacy Mode Card */}
         <div
-          className={`rounded-xl bg-slate-50 border border-slate-200/80 flex items-center transition-all duration-300 overflow-hidden ${
+          data-tour="sidebar-privacy-card"
+          className={`rounded-md bg-slate-50 border border-slate-200/80 flex items-center transition-all duration-300 overflow-hidden ${
             isCollapsed ? 'w-10 h-10 p-0 justify-center' : 'p-3 justify-between'
           }`}
         >
@@ -239,49 +297,70 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
           </button>
         </div>
 
-        {/* Log Out Button (Positioned below Privacy Mode and on top of Versions) */}
-        <button
-          onClick={signOut}
-          type="button"
-          title="Sign Out / Log Out"
-          className={`h-9.5 rounded-xl flex items-center border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-700 transition-all duration-200 shadow-2xs cursor-pointer overflow-hidden whitespace-nowrap group ${
-            isCollapsed ? 'w-10 justify-center px-0' : 'w-full justify-start px-3 gap-2'
-          }`}
-        >
-          <span className="material-symbols-outlined text-base group-hover:text-rose-600 transition-colors shrink-0">
-            logout
-          </span>
-          <span
-            className={`text-xs font-semibold tracking-wide transition-all duration-300 ${
-              isCollapsed
-                ? 'opacity-0 max-w-0 -translate-x-2 pointer-events-none'
-                : 'opacity-100 max-w-[120px] translate-x-0'
-            }`}
-          >
-            Log Out
-          </span>
-        </button>
-
-        {/* Version Badge & "What's new" Release Tracking Link */}
-        <div className="flex flex-col items-center justify-center overflow-hidden whitespace-nowrap transition-all duration-300 pb-1 pt-0.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('release-notes')}
-            className="group flex flex-col items-center hover:opacity-90 transition-all cursor-pointer text-center"
-            title="View Release Notes & Version Tracking"
-          >
-            <span className="text-[11px] text-slate-500 font-semibold group-hover:text-[#9a761e] transition-colors flex items-center gap-1.5">
-              <span>{isCollapsed ? 'v2.4.1' : 'v2.4.1 FinTech Suite'}</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            </span>
-            {!isCollapsed && (
-              <span className="text-[10px] text-[#9a761e] hover:underline font-semibold mt-0.5 flex items-center gap-0.5">
-                <span>What&apos;s new in this version</span>
-                <span className="material-symbols-outlined text-[12px]">chevron_right</span>
+        {/* Log Out + Version Row (Matches exact footer layout) */}
+        {isCollapsed ? (
+          <>
+            <button
+              onClick={signOut}
+              type="button"
+              title="Sign Out / Log Out"
+              className="w-10 h-9.5 rounded-md flex items-center justify-center border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-700 transition-all duration-200 shadow-2xs cursor-pointer group"
+            >
+              <span className="material-symbols-outlined text-base group-hover:text-rose-600 transition-colors">
+                logout
               </span>
-            )}
-          </button>
-        </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('release-notes')}
+              className="text-[10px] text-slate-500 font-semibold hover:text-[#9a761e] transition-colors flex items-center gap-1 cursor-pointer pb-1"
+              title="View Release Notes & Version Tracking"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>v2.4.1</span>
+            </button>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2 pt-1 pb-0.5 px-1">
+            {/* Row: Log Out (left) & ● v2.4.1 (right) */}
+            <div className="flex items-center justify-between w-full">
+              <button
+                onClick={signOut}
+                type="button"
+                title="Sign Out / Log Out"
+                className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 hover:text-rose-600 transition-colors cursor-pointer group py-1"
+              >
+                <span className="material-symbols-outlined text-[16px] text-slate-500 group-hover:text-rose-600 transition-colors shrink-0">
+                  logout
+                </span>
+                <span>Log Out</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('release-notes')}
+                title="View Release Notes & Version Tracking"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-[#9a761e] transition-colors cursor-pointer"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-mono">v2.4.1</span>
+              </button>
+            </div>
+
+            {/* Bottom Row: What's new in this version (left) & > (right) */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('release-notes')}
+              title="View Release Notes & Version Tracking"
+              className="flex items-center justify-between w-full text-[11px] font-medium text-slate-500 hover:text-[#9a761e] transition-colors cursor-pointer py-0.5 group"
+            >
+              <span>What&apos;s new in this version</span>
+              <span className="material-symbols-outlined text-[14px] text-slate-400 group-hover:text-[#9a761e] group-hover:translate-x-0.5 transition-all">
+                chevron_right
+              </span>
+            </button>
+          </div>
+        )}
       </div>
     </aside>
   );

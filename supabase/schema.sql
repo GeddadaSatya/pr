@@ -229,6 +229,7 @@ ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 -- 12. RLS POLICIES (Users manage their own data)
 CREATE POLICY "Users view own profile" ON public.profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Users insert own profile" ON public.profiles FOR INSERT WITH CHECK (auth.uid() = id);
 CREATE POLICY "Users update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id);
 
 CREATE POLICY "Users view own expenses" ON public.expenses FOR SELECT USING (auth.uid() = user_id OR user_id IS NULL);
@@ -246,6 +247,16 @@ CREATE POLICY "Users insert own borrowers" ON public.borrowers FOR INSERT WITH C
 CREATE POLICY "Users update own borrowers" ON public.borrowers FOR UPDATE USING (auth.uid() = user_id OR user_id IS NULL);
 CREATE POLICY "Users delete own borrowers" ON public.borrowers FOR DELETE USING (auth.uid() = user_id OR user_id IS NULL);
 
+CREATE POLICY "Users manage own loan_advances" ON public.loan_advances FOR ALL
+  USING (EXISTS (SELECT 1 FROM public.borrowers b WHERE b.id = loan_advances.borrower_id AND (b.user_id = auth.uid() OR b.user_id IS NULL)))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.borrowers b WHERE b.id = loan_advances.borrower_id AND (b.user_id = auth.uid() OR b.user_id IS NULL)));
+CREATE POLICY "Users manage own loan_repayments" ON public.loan_repayments FOR ALL
+  USING (EXISTS (SELECT 1 FROM public.borrowers b WHERE b.id = loan_repayments.borrower_id AND (b.user_id = auth.uid() OR b.user_id IS NULL)))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.borrowers b WHERE b.id = loan_repayments.borrower_id AND (b.user_id = auth.uid() OR b.user_id IS NULL)));
+CREATE POLICY "Users manage own loan_documents" ON public.loan_documents FOR ALL
+  USING (EXISTS (SELECT 1 FROM public.borrowers b WHERE b.id = loan_documents.borrower_id AND (b.user_id = auth.uid() OR b.user_id IS NULL)))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.borrowers b WHERE b.id = loan_documents.borrower_id AND (b.user_id = auth.uid() OR b.user_id IS NULL)));
+
 CREATE POLICY "Users view own assets" ON public.assets FOR SELECT USING (auth.uid() = user_id OR user_id IS NULL);
 CREATE POLICY "Users insert own assets" ON public.assets FOR INSERT WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
 CREATE POLICY "Users update own assets" ON public.assets FOR UPDATE USING (auth.uid() = user_id OR user_id IS NULL);
@@ -257,7 +268,9 @@ CREATE POLICY "Users update own peer_receivables" ON public.peer_receivables FOR
 CREATE POLICY "Users delete own peer_receivables" ON public.peer_receivables FOR DELETE USING (auth.uid() = user_id OR user_id IS NULL);
 
 CREATE POLICY "Users view own notifications" ON public.notifications FOR SELECT USING (auth.uid() = user_id OR user_id IS NULL);
+CREATE POLICY "Users insert own notifications" ON public.notifications FOR INSERT WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
 CREATE POLICY "Users update own notifications" ON public.notifications FOR UPDATE USING (auth.uid() = user_id OR user_id IS NULL);
+CREATE POLICY "Users delete own notifications" ON public.notifications FOR DELETE USING (auth.uid() = user_id OR user_id IS NULL);
 
 -- 13. STORAGE BUCKET FOR CAMERA RECEIPTS & PROMISSORY DOCUMENTS
 INSERT INTO storage.buckets (id, name, public) 

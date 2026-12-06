@@ -68,9 +68,6 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
                   <span className="font-body-sm text-xs text-slate-500">Immediate outflow entry</span>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-[#d4af37]/20 text-[#b48e28] font-label-numeric text-[11px] font-bold">
-                +3
-              </span>
             </button>
 
             {/* 2. Disburse Loan / Credit */}
@@ -87,36 +84,9 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
                   <span className="font-body-sm text-xs text-slate-500">Extend capital receivable</span>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-label-numeric text-[11px] font-semibold">
-                +2
-              </span>
             </button>
 
-            {/* 3. Ask AI Assistant / Advisor (Highlighted State) */}
-            <button
-              onClick={() => handleAction('ai')}
-              className="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#d4af37]/15 hover:bg-[#d4af37]/25 active:bg-[#d4af37]/35 transition-colors text-left group cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#d4af37] text-slate-950 flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform shadow-xs">
-                  <span className="material-symbols-outlined text-lg leading-none">chat_bubble</span>
-                </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-title-md text-sm font-bold text-slate-900">Ask AI Advisor</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-[#d4af37] text-slate-950 text-[9px] font-bold uppercase tracking-wider">
-                      Fast
-                    </span>
-                  </div>
-                  <span className="font-body-sm text-xs text-slate-500">Portfolio stewardship query</span>
-                </div>
-              </div>
-              <span className="px-2 py-0.5 rounded-md bg-[#d4af37] text-slate-950 font-label-numeric text-[11px] font-bold">
-                PRO
-              </span>
-            </button>
-
-            {/* 4. Add Payable / Due Reminder */}
+            {/* 3. Add Payable / Due Reminder */}
             <button
               onClick={() => handleAction('due')}
               className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left group cursor-pointer"
@@ -130,12 +100,9 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
                   <span className="font-body-sm text-xs text-slate-500">Scheduled bill reminder</span>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-red-100/70 text-red-700 font-label-numeric text-[11px] font-semibold">
-                Due
-              </span>
             </button>
 
-            {/* 5. Record Inflow / Asset Deposit */}
+            {/* 4. Record Inflow / Asset Deposit */}
             <button
               onClick={() => handleAction('expense')}
               className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left group cursor-pointer"
@@ -149,9 +116,44 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
                   <span className="font-body-sm text-xs text-slate-500">Capital deposit &amp; dividends</span>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-label-numeric text-[11px] font-semibold">
-                +Inflow
-              </span>
+            </button>
+
+            {/* 5. Notes */}
+            <button
+              onClick={() => {
+                setIsMenuOpen(false);
+                handleTabClick('release-notes');
+              }}
+              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left group cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-[#b48e28] flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined text-lg leading-none">sticky_note_2</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-title-md text-sm font-semibold text-slate-900">Notes</span>
+                  <span className="font-body-sm text-xs text-slate-500">Release notes &amp; updates</span>
+                </div>
+              </div>
+            </button>
+
+            {/* 6. Instant View */}
+            <button
+              onClick={() => {
+                setIsMenuOpen(false);
+                handleTabClick('assets');
+              }}
+              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left group cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined text-lg leading-none">visibility</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-title-md text-sm font-semibold text-slate-900">Instant View</span>
+                  <span className="font-body-sm text-xs text-slate-500">Total assets &amp; holdings</span>
+                </div>
+              </div>
             </button>
           </div>
         </div>
@@ -171,7 +173,7 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
           >
             <path
               d="M0,0 L145,0 C156,0 162,10 167,20 C173,32 179,35 187.5,35 C196,35 202,32 208,20 C213,10 219,0 230,0 L375,0 L375,68 L0,68 Z"
-              fill="#ffffff"
+              className="fill-white dark:fill-[#0f172a]"
             />
           </svg>
 
@@ -180,12 +182,11 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
             <button
               aria-label="Quick Actions"
               onClick={toggleMenu}
-              className={`w-14 h-14 rounded-full flex items-center justify-center text-slate-900 shadow-lg active:scale-95 transition-all duration-200 cursor-pointer ${
+              className={`w-14 h-14 rounded-full flex items-center justify-center bg-[#e2c04d] hover:bg-[#c9a636] text-slate-900 shadow-lg active:scale-95 transition-all duration-200 cursor-pointer ${
                 isMenuOpen ? 'brightness-95 scale-105' : ''
               }`}
               style={{
-                background: 'linear-gradient(135deg, #FDE68A 0%, #D4AF37 50%, #B48811 100%)',
-                boxShadow: '0 4px 18px rgba(212, 175, 55, 0.45), 0 2px 6px rgba(0,0,0,0.08)',
+                boxShadow: '0 4px 18px rgba(226, 192, 77, 0.45), 0 2px 6px rgba(0,0,0,0.08)',
               }}
               type="button"
             >
@@ -378,7 +379,7 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
                   setIsAiAdvisorOpen(false);
                   setActiveTab('lending');
                 }}
-                className="h-9 px-3 rounded-xl bg-[#d4af37] hover:bg-[#b48e28] text-slate-950 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                className="h-9 px-3 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold transition-all cursor-pointer shadow-2xs"
               >
                 Inspect Loans
               </button>

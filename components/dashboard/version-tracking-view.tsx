@@ -383,341 +383,103 @@ export function VersionTrackingView() {
   const { setActiveTab } = useFinance();
   const [selectedVersion, setSelectedVersion] = useState<string>('v2.4.1');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isGettingStartedOpen, setIsGettingStartedOpen] = useState(false);
-  const [isModulesOpen, setIsModulesOpen] = useState(false);
-  const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState(true);
-  const [isSecurityOpen, setIsSecurityOpen] = useState(false);
-  const [isSidebarHidden, setIsSidebarHidden] = useState(false);
+  const [expandedArchive, setExpandedArchive] = useState<string | null>(null);
+  const [showSubsystemDetails, setShowSubsystemDetails] = useState<boolean>(false);
+  const [copiedBanner, setCopiedBanner] = useState<boolean>(false);
+  const [copiedShare, setCopiedShare] = useState<boolean>(false);
+  const [bookmarked, setBookmarked] = useState<boolean>(false);
   const [feedbackVote, setFeedbackVote] = useState<'yes' | 'no' | null>(null);
 
   const activeRelease = RELEASES.find((r) => r.version === selectedVersion) || RELEASES[0];
 
+  const q = searchQuery.toLowerCase().trim();
   const filteredReleases = RELEASES.filter((r) => {
-    const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
       r.version.toLowerCase().includes(q) ||
       r.title.toLowerCase().includes(q) ||
       r.summary.toLowerCase().includes(q) ||
-      r.subsystems.some((s) => s.title.toLowerCase().includes(q))
+      r.subsystems.some(
+        (s) =>
+          s.title.toLowerCase().includes(q) ||
+          s.changes.some(
+            (c) => c.label.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)
+          )
+      )
     );
   });
 
+  const highlightCards = activeRelease.subsystems
+    .flatMap((sub) =>
+      sub.changes.map((c) => ({
+        icon: sub.icon,
+        iconBg: sub.iconBg,
+        iconColor: sub.iconColor,
+        badge: c.type,
+        badgeBg: c.typeBg,
+        badgeText: c.typeText,
+        title: c.label.replace(/:$/, ''),
+        description: c.description,
+        ref: sub.modulePath,
+      }))
+    )
+    .filter((item) =>
+      q
+        ? item.title.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q) ||
+          item.ref.toLowerCase().includes(q)
+        : true
+    )
+    .slice(0, 4);
+
+  const archivedReleases = (q ? filteredReleases : RELEASES).filter(
+    (r) => r.version !== activeRelease.version
+  );
+
+  const bannerCopy =
+    activeRelease.version === 'v2.4.1'
+      ? '"Update v2.4.1 is now live: You can now edit entries directly in your ledger rows. For extra safety, changing security PINs now requires your master login."'
+      : `"Update ${activeRelease.version} (${activeRelease.publishedDate}): ${activeRelease.tag}."`;
+
+  const handleCopyBanner = () => {
+    navigator.clipboard?.writeText(bannerCopy.replace(/^"|"$/g, '')).catch(() => {});
+    setCopiedBanner(true);
+    setTimeout(() => setCopiedBanner(false), 1800);
+  };
+
+  const handleShare = () => {
+    navigator.clipboard?.writeText(window.location.href).catch(() => {});
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 1800);
+  };
+
   return (
-    <div className="flex flex-col w-full min-h-[calc(100vh-6rem)] bg-[#fafbfd] border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden animate-fade-in">
-      {/* Top Global Documentation Breadcrumb Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 md:px-6 py-2.5">
-        <div className="max-w-[1600px] mx-auto flex items-center justify-between text-xs md:text-sm text-slate-500">
-          <nav className="flex items-center space-x-2 overflow-x-auto whitespace-nowrap py-1">
-            <button
-              onClick={() => setActiveTab('overview')}
-              className="text-slate-400 hover:text-slate-900 transition-colors flex items-center cursor-pointer"
-              title="Return to Dashboard Overview"
-              type="button"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path
-                  d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-            <span className="text-slate-300">›</span>
-            <span className="text-slate-500">Documentation</span>
-            <span className="text-slate-300">›</span>
-            <span className="text-slate-500">Personal Wealth Core</span>
-            <span className="text-slate-300">›</span>
-            <span className="text-slate-500">Release Notes</span>
-            <span className="text-slate-300">›</span>
-            <span className="text-slate-800 font-semibold truncate max-w-xs md:max-w-md">
-              {activeRelease.version} ({activeRelease.publishedDate})
-            </span>
-          </nav>
-
-          <div className="hidden sm:flex items-center space-x-2 shrink-0">
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold tracking-wide uppercase bg-slate-100 text-slate-700 border border-slate-200">
-              PERSONAL TRACKER
-            </span>
-            <span className="text-xs text-[#b48e28] font-bold">Sovereign {activeRelease.version}</span>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Layout: Documentation Sidebar + Article Content Area */}
-      <div className="flex-1 flex w-full relative">
-        {/* Left Documentation Tree Sidebar */}
-        <aside
-          className={`${
-            isSidebarHidden ? 'hidden' : 'flex'
-          } w-72 lg:w-80 border-r border-slate-200/80 bg-white flex-col shrink-0 min-h-[calc(100vh-120px)] transition-all`}
-        >
-          {/* Search Input with Keyboard Badge and Filter Icon */}
-          <div className="p-4 border-b border-slate-100">
-            <div className="relative flex items-center gap-2">
-              <div className="relative flex-1">
-                <span className="material-symbols-outlined absolute left-2.5 top-2 text-slate-400 text-base pointer-events-none">
-                  search
-                </span>
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search release notes..."
-                  className="w-full pl-8 pr-12 py-1.5 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:border-[#d4af37] placeholder:text-slate-400 shadow-2xs"
-                />
-                <span className="absolute right-2 top-1.5 text-[9px] font-mono font-medium text-slate-400 bg-slate-100 border border-slate-200 px-1 py-0.5 rounded">
-                  ESC
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer"
-                title="Reset search filter"
-              >
-                <span className="material-symbols-outlined text-sm">filter_alt</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Navigation Tree */}
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-3 text-xs">
-            {/* Tree Group: Getting Started (Collapsible) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsGettingStartedOpen(!isGettingStartedOpen)}
-                className="w-full flex items-center justify-between text-left py-1.5 px-2 font-semibold text-slate-700 hover:text-slate-900 rounded-lg group cursor-pointer hover:bg-slate-50"
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`material-symbols-outlined text-sm text-slate-400 group-hover:text-slate-600 transition-transform ${
-                      isGettingStartedOpen ? 'rotate-90' : ''
-                    }`}
-                  >
-                    chevron_right
-                  </span>
-                  <span>Getting Started</span>
-                </span>
-                <span className="text-[10px] text-slate-400">Guide</span>
-              </button>
-              {isGettingStartedOpen && (
-                <div className="ml-5 pl-2.5 border-l border-slate-200 py-1 space-y-1 text-slate-600">
-                  <button
-                    onClick={() => setActiveTab('overview')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Dashboard Net Worth Overview
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('expenses')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Expense Notebook Logging
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('lending')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Lending &amp; Promissory Contracts
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Tree Group: Modules & Features (Collapsible) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsModulesOpen(!isModulesOpen)}
-                className="w-full flex items-center justify-between text-left py-1.5 px-2 font-semibold text-slate-700 hover:text-slate-900 rounded-lg group cursor-pointer hover:bg-slate-50"
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`material-symbols-outlined text-sm text-slate-400 group-hover:text-slate-600 transition-transform ${
-                      isModulesOpen ? 'rotate-90' : ''
-                    }`}
-                  >
-                    chevron_right
-                  </span>
-                  <span>Modules &amp; Ledger Hub</span>
-                </span>
-                <span className="text-[10px] text-slate-400">4 Modules</span>
-              </button>
-              {isModulesOpen && (
-                <div className="ml-5 pl-2.5 border-l border-slate-200 py-1 space-y-1 text-slate-600">
-                  <button
-                    onClick={() => setActiveTab('expenses')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Expense Notebook &amp; Diary
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('payables')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Payables &amp; Recurring Bills
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('lending')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Money Lent &amp; Interest Tracker
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('assets')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Total Assets &amp; Sovereign Holdings
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Tree Group: Release Notes (Expanded Active Group) */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between py-1 px-2 font-bold text-slate-900">
-                <span className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-sm text-slate-600">expand_more</span>
-                  <span>Release Notes &amp; Pushes</span>
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 text-[9px] font-mono font-bold">
-                  {filteredReleases.length} Versions
-                </span>
-              </div>
-
-              {/* Sub-branch Version Links */}
-              <div className="ml-2 pl-3 border-l border-slate-200 space-y-1 text-slate-600">
-                {filteredReleases.map((rel) => {
-                  const isSelected = rel.version === selectedVersion;
-                  return (
-                    <button
-                      key={rel.version}
-                      type="button"
-                      onClick={() => setSelectedVersion(rel.version)}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer ${
-                        isSelected
-                          ? 'font-bold text-slate-950 bg-slate-100 border-l-[3px] border-[#d4af37] -ml-[1px] shadow-2xs'
-                          : 'hover:text-slate-900 hover:bg-slate-50 font-medium'
-                      }`}
-                    >
-                      <span className="truncate pr-1">
-                        {rel.version} {rel.isLatest ? '(Latest)' : ''}
-                      </span>
-                      {rel.isLatest && (
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Tree Group: API & Security Protocols */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsSecurityOpen(!isSecurityOpen)}
-                className="w-full flex items-center justify-between text-left py-1.5 px-2 font-semibold text-slate-700 hover:text-slate-900 rounded-lg group cursor-pointer hover:bg-slate-50"
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`material-symbols-outlined text-sm text-slate-400 group-hover:text-slate-600 transition-transform ${
-                      isSecurityOpen ? 'rotate-90' : ''
-                    }`}
-                  >
-                    chevron_right
-                  </span>
-                  <span>Security &amp; Privacy Vault</span>
-                </span>
-                <span className="text-[10px] text-slate-400">Specs</span>
-              </button>
-              {isSecurityOpen && (
-                <div className="ml-5 pl-2.5 border-l border-slate-200 py-1 space-y-1 text-slate-600">
-                  <span className="block px-2 py-1 text-[11px] text-slate-500">
-                    Supabase Row Level Security (RLS)
-                  </span>
-                  <span className="block px-2 py-1 text-[11px] text-slate-500">
-                    Local Device Encryption (AES-256)
-                  </span>
-                  <span className="block px-2 py-1 text-[11px] text-slate-500">
-                    Zero-Knowledge Privacy Masking
-                  </span>
-                </div>
-              )}
-            </div>
-          </nav>
-
-          {/* Sidebar Footer: Vault Status */}
-          <div className="p-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Zero-Knowledge Vault: Sync 100%</span>
-            </div>
-            <span className="font-mono text-[10px] text-slate-400">AES-256</span>
-          </div>
-        </aside>
-
-        {/* Sidebar Toggle Handle Button */}
-        <div className="hidden lg:flex items-center -ml-3.5 z-20 pointer-events-auto">
-          <button
-            type="button"
-            onClick={() => setIsSidebarHidden(!isSidebarHidden)}
-            className="bg-white border border-slate-300 text-slate-500 hover:text-slate-900 shadow-xs rounded-full w-7 h-7 flex items-center justify-center text-xs transition cursor-pointer"
-            title={isSidebarHidden ? 'Show Documentation Sidebar' : 'Hide Documentation Sidebar'}
-          >
-            <span className="material-symbols-outlined text-sm">
-              {isSidebarHidden ? 'chevron_right' : 'chevron_left'}
-            </span>
-          </button>
-        </div>
-
-        {/* Main Content Area: Release Notes Article */}
-        <main className="flex-1 bg-white p-6 lg:p-10 overflow-y-auto">
-          {/* Header Title & Article Anchor */}
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-serif font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-                <span>{activeRelease.title}</span>
-                <span className="material-symbols-outlined text-slate-300 text-xl">link</span>
-              </h1>
-            </div>
-          </div>
-
-          {/* Metadata Badges Bar */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 pb-5 border-b border-slate-100">
-            <div className="flex items-center gap-3">
-              {activeRelease.isLatest ? (
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#fef8e7] text-[#946c00] border border-[#f5e4ab]">
-                  LATEST RELEASE
-                </span>
-              ) : (
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-slate-100 text-slate-700 border border-slate-200">
-                  STABLE ARCHIVE
-                </span>
-              )}
-              <span className="text-slate-600 font-medium">Published on {activeRelease.publishedDate}</span>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-sm text-slate-400">schedule</span>
-                <span>{activeRelease.readTime}</span>
+    <div className="flex flex-col w-full gap-5 animate-fade-in">
+      {/* 1. Top Hero Card */}
+      <section className="bg-white rounded-2xl border border-slate-200/90 p-5 md:p-6 shadow-2xs flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+            {activeRelease.isLatest ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#fef8e7] text-[#946c00] border border-[#f5e4ab]">
+                <span>★</span>
+                <span>LATEST RELEASE</span>
               </span>
-              <button
-                type="button"
-                onClick={() => setIsSidebarHidden(!isSidebarHidden)}
-                className="flex items-center gap-1 hover:text-slate-900 transition-colors cursor-pointer text-slate-500"
-              >
-                <span className="material-symbols-outlined text-sm">fullscreen</span>
-                <span>{isSidebarHidden ? 'Expand' : 'Focus'}</span>
-              </button>
-            </div>
+            ) : (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                STABLE ARCHIVE
+              </span>
+            )}
+            <span className="font-medium text-slate-600">
+              Published on {activeRelease.publishedDate}
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-500">
+              <span className="material-symbols-outlined text-sm text-slate-400">schedule</span>
+              <span>{activeRelease.readTime}</span>
+            </span>
           </div>
 
-          {/* Action Row: Follow, Share, Export */}
-          <div className="mt-4 flex items-center justify-end gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
@@ -728,201 +490,413 @@ export function VersionTrackingView() {
             </button>
             <button
               type="button"
+              onClick={handleShare}
               className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors border border-slate-200 cursor-pointer"
-              title="Share release link"
+              title={copiedShare ? 'Link copied!' : 'Share release link'}
             >
-              <span className="material-symbols-outlined text-sm">share</span>
+              <span className="material-symbols-outlined text-sm">
+                {copiedShare ? 'check' : 'share'}
+              </span>
             </button>
             <button
               type="button"
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors border border-slate-200 cursor-pointer"
-              title="Bookmark release"
+              onClick={() => setBookmarked((b) => !b)}
+              className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${
+                bookmarked
+                  ? 'bg-[#fef9e7] text-[#b48e28] border-[#d4af37]/40'
+                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100 border-slate-200'
+              }`}
+              title={bookmarked ? 'Bookmarked' : 'Bookmark release'}
             >
               <span className="material-symbols-outlined text-sm">bookmark</span>
             </button>
           </div>
+        </div>
 
-          {/* Release Summary Callout Section (Article summary with Diamond) */}
-          <section className="mt-6">
-            <div className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-900">
-              <span className="material-symbols-outlined text-sm text-amber-500">auto_awesome</span>
-              <span>Article Summary</span>
-            </div>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed font-sans">
-              {activeRelease.summary}
-            </p>
-          </section>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-serif font-bold tracking-tight text-slate-900">
+            {activeRelease.title}
+          </h1>
+          <p className="mt-2 text-xs md:text-sm text-slate-600 leading-relaxed max-w-4xl">
+            {activeRelease.summary}
+          </p>
+        </div>
 
-          {/* Feature Highlight Card (Core Ledger Modules & Feature Artifacts) */}
-          <section className="mt-8">
-            <div className="border border-slate-200 rounded-xl p-5 bg-white shadow-2xs">
-              <h2 className="text-sm font-bold text-slate-900 mb-3">
-                Core Ledger Modules &amp; Feature Artifacts
-              </h2>
+        {/* Bottom Filter & Version Control Bar */}
+        <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div data-tour="whats-new-versions" className="relative sm:w-64 shrink-0">
+            <span className="material-symbols-outlined absolute left-3 top-2.5 text-sm text-[#b48e28] pointer-events-none">
+              commit
+            </span>
+            <select
+              aria-label="Select release version"
+              value={selectedVersion}
+              onChange={(e) => setSelectedVersion(e.target.value)}
+              className="w-full h-9 pl-9 pr-8 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#d4af37] cursor-pointer appearance-none"
+            >
+              {RELEASES.map((rel) => (
+                <option key={rel.version} value={rel.version}>
+                  {rel.version} — {rel.isLatest ? `Latest (${rel.publishedDate})` : rel.publishedDate}
+                </option>
+              ))}
+            </select>
+            <span className="material-symbols-outlined absolute right-2.5 top-2.5 text-sm text-slate-400 pointer-events-none">
+              expand_more
+            </span>
+          </div>
 
-              <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-[240px]">
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-[#9a761e]">
-                    <span className="material-symbols-outlined text-xl">token</span>
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      Universal Ledger Engine ({activeRelease.version})
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      in_place_edits, privacy_pin, universal_date_filter • Sovereign Core
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="inline-flex items-center border border-emerald-200 bg-emerald-50 rounded-lg overflow-hidden">
-                    <span className="px-2.5 py-1 text-xs font-bold text-emerald-800 flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm">check</span>
-                      <span>Released &amp; Active</span>
-                    </span>
-                  </div>
-
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium border border-slate-200">
-                    <span className="material-symbols-outlined text-xs text-slate-500">lock</span>
-                    <span>Private Vault</span>
-                  </span>
-
-                  <button
-                    type="button"
-                    className="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-200/50 transition-colors cursor-pointer"
-                    title="Ledger verified"
-                  >
-                    <span className="material-symbols-outlined text-base">public</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 gap-2">
-                <span className="font-mono text-[11px]">
-                  Subversion artifacts: <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-semibold">{activeRelease.subversionNotes}</code>
-                </span>
-                <span className="text-[#9a761e] font-bold">100% Zero-Knowledge Verified</span>
-              </div>
-            </div>
-          </section>
-
-          {/* Important Vault Notice (Rose/Red Warning Banner) */}
-          <section className="mt-6" data-purpose="security-warning">
-            <div className="rounded-xl p-4 bg-[#fdf2f2] border-l-4 border-[#b91c1c] text-[#7f1d1d] text-xs leading-relaxed shadow-2xs">
-              <h3 className="font-bold text-sm text-[#991b1b] mb-1 flex items-center gap-1">
-                <span className="material-symbols-outlined text-base text-red-600">warning</span>
-                <span>Important Vault Notice</span>
-              </h3>
-              <p>
-                It is the <strong className="font-bold text-[#7f1d1d]">account holder&apos;s responsibility</strong> to ensure that any local biometric keys are <strong className="font-bold text-[#7f1d1d]">re-synchronized</strong> and sensitive financial recovery tokens are <strong className="font-bold text-[#7f1d1d]">redacted and archived</strong> offline so no confidential ledger state is compromised during cloud backup sync.
-              </p>
-            </div>
-          </section>
-
-          {/* Detailed Changelog by Subsystem */}
-          <section className="mt-10 space-y-6">
-            <div>
-              <h2 className="text-lg font-serif font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                <span>Detailed Changelog by Subsystem</span>
-                <span className="text-xs font-normal text-slate-400">
-                  ({activeRelease.subsystems.length} Subsystems upgraded)
-                </span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Complete architectural breakdown of features, UI optimizations, security patches, and database indexing updates in this build.
-              </p>
-            </div>
-
-            {/* Subsystem Cards */}
-            {activeRelease.subsystems.map((sub, idx) => (
-              <div key={idx} className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div className="flex items-center gap-2">
-                    <span className={`p-1.5 ${sub.iconBg} ${sub.iconColor} rounded-lg flex items-center justify-center`}>
-                      <span className="material-symbols-outlined text-base">{sub.icon}</span>
-                    </span>
-                    <h3 className="text-sm font-bold text-slate-900">{sub.title}</h3>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-400">{sub.modulePath}</span>
-                </div>
-
-                <ul className="mt-3.5 space-y-3 text-xs text-slate-600">
-                  {sub.changes.map((change, cIdx) => (
-                    <li key={cIdx} className="flex items-start gap-2.5">
-                      <span
-                        className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${change.typeBg} ${change.typeText} uppercase shrink-0 mt-0.5`}
-                      >
-                        {change.type}
-                      </span>
-                      <span className="leading-relaxed">
-                        <strong className="text-slate-900 font-bold mr-1">{change.label}</strong>
-                        <span>{change.description}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </section>
-
-          {/* Bottom Page Navigation / Feedback */}
-          <footer className="mt-12 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-            <div className="flex items-center gap-3">
-              <span>Was this release note helpful?</span>
-              <div className="inline-flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setFeedbackVote('yes')}
-                  className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                    feedbackVote === 'yes'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                  }`}
-                >
-                  Yes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFeedbackVote('no')}
-                  className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                    feedbackVote === 'no'
-                      ? 'bg-red-50 text-red-800 border-red-300'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                  }`}
-                >
-                  No
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4 text-xs font-semibold">
-              {activeRelease.version !== 'v2.0.0' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const currentIndex = RELEASES.findIndex((r) => r.version === selectedVersion);
-                    if (currentIndex < RELEASES.length - 1) {
-                      setSelectedVersion(RELEASES[currentIndex + 1].version);
-                    }
-                  }}
-                  className="hover:text-slate-900 transition-colors flex items-center gap-1 cursor-pointer text-[#9a761e]"
-                >
-                  <span>← Previous Release</span>
-                </button>
-              )}
-              <span className="text-slate-300">|</span>
+          <div className="relative flex-1">
+            <span className="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-base pointer-events-none">
+              search
+            </span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSearchQuery('');
+              }}
+              placeholder="Search release notes, commits, or modules..."
+              className="w-full h-9 pl-9 pr-14 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#d4af37] placeholder:text-slate-400"
+            />
+            {searchQuery ? (
               <button
                 type="button"
-                onClick={() => setActiveTab('overview')}
-                className="hover:text-slate-900 transition-colors flex items-center gap-1 cursor-pointer"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1.5 text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded cursor-pointer"
               >
-                <span>Zero-Knowledge Dashboard →</span>
+                ESC
+              </button>
+            ) : (
+              <span className="absolute right-2.5 top-1.5 text-[10px] font-mono text-slate-400 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
+                ESC
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Key Release Highlights (4-Column Grid) */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between px-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Key Release Highlights
+          </span>
+          <span className="text-xs font-medium text-slate-400">
+            {highlightCards.length} Core Updates
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          {highlightCards.map((card, idx) => (
+            <div
+              key={idx}
+              className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col justify-between gap-3"
+            >
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`w-8 h-8 rounded-lg ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0`}
+                  >
+                    <span className="material-symbols-outlined text-base">{card.icon}</span>
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-mono text-[9.5px] font-bold uppercase ${card.badgeBg} ${card.badgeText}`}
+                  >
+                    {card.badge}
+                  </span>
+                </div>
+                <h3 className="text-sm font-bold text-slate-900 leading-snug">{card.title}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                  {card.description}
+                </p>
+              </div>
+              <div className="pt-2 border-t border-slate-100 text-[10.5px] font-mono text-slate-400 truncate">
+                {card.ref}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Two-Column Split: Core Ledger Modules & Important Vault Notice */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div
+          data-tour="whats-new-focus"
+          className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between gap-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Core Ledger Modules &amp; Feature Artifacts
+            </span>
+            <span className="text-[11px] font-mono text-slate-400">Spec ID: SR-0241-LEDGER</span>
+          </div>
+
+          <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-[#9a761e] shrink-0">
+                  <span className="material-symbols-outlined text-xl">token</span>
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Universal Ledger Engine ({activeRelease.version})
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-bold">
+                      ✓ Released &amp; Active
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10.5px] font-medium">
+                      Private Vault
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowSubsystemDetails((v) => !v)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                {showSubsystemDetails
+                  ? 'Hide Subsystem Changelog'
+                  : `View ${activeRelease.subsystems.length} Subsystems`}
               </button>
             </div>
-          </footer>
-        </main>
-      </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {activeRelease.subsystems.map((sub) => (
+                <code
+                  key={sub.modulePath}
+                  className="text-[11px] font-mono bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-600"
+                >
+                  {sub.modulePath}
+                </code>
+              ))}
+            </div>
+          </div>
+
+          {showSubsystemDetails && (
+            <div className="space-y-3 pt-1">
+              {activeRelease.subsystems.map((sub, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                    <span>{sub.title}</span>
+                    <span className="font-mono text-[10.5px] font-normal text-slate-400">
+                      {sub.modulePath}
+                    </span>
+                  </div>
+                  <ul className="space-y-1.5 text-xs text-slate-600">
+                    {sub.changes.map((change, cIdx) => (
+                      <li key={cIdx} className="flex items-start gap-2">
+                        <span
+                          className={`px-1.5 py-0.5 rounded font-mono text-[9.5px] font-bold ${change.typeBg} ${change.typeText} uppercase shrink-0 mt-0.5`}
+                        >
+                          {change.type}
+                        </span>
+                        <span>
+                          <strong className="text-slate-900 mr-1">{change.label}</strong>
+                          {change.description}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span className="font-mono text-[11px]">
+              Subversion: <code className="bg-slate-100 px-1.5 py-0.5 rounded">{activeRelease.subversionNotes}</code>
+            </span>
+            <span className="text-[#9a761e] font-bold">100% Zero-Knowledge Verified</span>
+          </div>
+        </div>
+
+        <div
+          data-purpose="security-warning"
+          className="lg:col-span-5 rounded-2xl p-5 bg-[#fdf2f2] border border-red-200/90 text-[#7f1d1d] flex flex-col justify-between gap-4 shadow-2xs"
+        >
+          <div className="space-y-2.5">
+            <h3 className="font-bold text-sm text-[#991b1b] flex items-center gap-2 uppercase tracking-wide">
+              <span className="material-symbols-outlined text-base text-red-600">warning</span>
+              <span>Important Vault Notice</span>
+            </h3>
+            <p className="text-xs leading-relaxed">
+              It is the <strong className="font-bold">account holder&apos;s responsibility</strong> to
+              ensure that any local biometric keys are <strong className="font-bold">re-synchronized</strong>{' '}
+              and sensitive financial recovery tokens are <strong className="font-bold">redacted and archived</strong>{' '}
+              offline so no confidential ledger state is compromised during cloud backup sync.
+            </p>
+          </div>
+          <div className="pt-3 border-t border-red-200/70 flex items-center justify-between text-[11px] font-mono">
+            <span>sha256: 4f9b1e77a38e...</span>
+            <span className="font-semibold">Ledger Integrity Spec 2.0</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Previous Releases (Expandable Accordion List) */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-sm font-serif font-bold text-slate-900">Previous Releases</h2>
+          <span className="text-xs text-slate-400">{archivedReleases.length} Archived Cuts</span>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {archivedReleases.map((rel) => {
+            const isOpen = expandedArchive === rel.version;
+            return (
+              <div
+                key={rel.version}
+                className="bg-white rounded-xl border border-slate-200/80 overflow-hidden transition-all"
+              >
+                <button
+                  type="button"
+                  onClick={() => setExpandedArchive(isOpen ? null : rel.version)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono font-bold text-slate-700 shrink-0">
+                      {rel.version}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-800 truncate">{rel.tag}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-xs text-slate-400">
+                    <span>{rel.publishedDate}</span>
+                    <span
+                      className={`material-symbols-outlined text-base transition-transform ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    >
+                      expand_more
+                    </span>
+                  </div>
+                </button>
+
+                {isOpen && (
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-slate-600 leading-relaxed">{rel.summary}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedVersion(rel.version);
+                        setExpandedArchive(null);
+                      }}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs cursor-pointer"
+                    >
+                      Load {rel.version} →
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 5. User Communication Guide & Talking Points */}
+      <section className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#020b1e] border border-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/brand-logo.png" alt="PR" className="w-full h-full object-cover" />
+            </div>
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                User Communication Guide &amp; Talking Points
+              </h3>
+              <p className="text-[11.5px] text-slate-500">
+                Official guidance for sharing release updates with family office or client accounts.
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600">
+            Standard Dispatch
+          </span>
+        </div>
+
+        <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-700">
+              Recommended In-App Banner Copy:
+            </span>
+            <button
+              type="button"
+              onClick={handleCopyBanner}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-xs">
+                {copiedBanner ? 'check' : 'content_copy'}
+              </span>
+              <span>{copiedBanner ? 'Copied' : 'Copy Text'}</span>
+            </button>
+          </div>
+          <p className="text-xs italic text-slate-600 leading-relaxed">{bannerCopy}</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
+            <span>Zero workflow interruption; no need to learn new interfaces.</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
+            <span>Backward compatible with custom CSV &amp; PDF ledger exports.</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
+            <span>Immediate enforcement of master credentials on PIN resets.</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
+            <span>Enhanced privacy padding prevents glance-over visibility leaks.</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Bottom Feedback Footer */}
+      <footer className="pt-2 pb-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+        <div className="flex items-center gap-3">
+          <span>Was this release note helpful?</span>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFeedbackVote('yes')}
+              className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                feedbackVote === 'yes'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+              }`}
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              onClick={() => setFeedbackVote('no')}
+              className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                feedbackVote === 'no'
+                  ? 'bg-red-50 text-red-800 border-red-300'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+              }`}
+            >
+              No
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('user-guide')}
+          className="font-semibold text-[#9a761e] hover:text-slate-900 transition-colors flex items-center gap-1 cursor-pointer"
+        >
+          <span>Next: User Guide →</span>
+        </button>
+      </footer>
     </div>
   );
 }
