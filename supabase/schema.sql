@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   full_name TEXT NOT NULL DEFAULT 'Sterling H.',
   tier_label TEXT DEFAULT 'Private Tier',
   privacy_mode BOOLEAN DEFAULT TRUE,
+  privacy_pin TEXT,
   role TEXT DEFAULT 'member' CHECK (role IN ('admin', 'member')),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()

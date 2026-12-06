@@ -358,13 +358,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           // Full Supabase DB sync across all SaaS tables for authenticated user
           authUserIdRef.current = user.id;
           try {
-            const [expRes, payRes, borRes, assetRes, prRes] = await Promise.all([
+            const [expRes, payRes, borRes, assetRes, prRes, profRes] = await Promise.all([
               supabase.from('expenses').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('payables').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('borrowers').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('assets').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('peer_receivables').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+              supabase.from('profiles').select('privacy_pin').eq('id', user.id).maybeSingle(),
             ]);
+
+            if (!profRes.error && profRes.data?.privacy_pin) {
+              setPrivacyPinState(profRes.data.privacy_pin);
+              localStorage.setItem(`${userKeyPrefix}privacy_pin`, profRes.data.privacy_pin);
+            }
 
             if (!expRes.error && expRes.data && expRes.data.length > 0) {
               const mapped: ExpenseItem[] = expRes.data.map((d: any) => ({
@@ -709,6 +715,17 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       } else {
         const pinKey = `${storagePrefixRef.current}privacy_pin`;
         localStorage.setItem(pinKey, cleanPin);
+        const userId = authUserIdRef.current;
+        if (userId) {
+          createClient()
+            .from('profiles')
+            .upsert({
+              id: userId,
+              privacy_pin: cleanPin,
+              updated_at: new Date().toISOString(),
+            })
+            .then(() => {});
+        }
       }
     } catch (e) {}
   };

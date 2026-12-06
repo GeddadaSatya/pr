@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Git Push Report — dev | Cross-Device Privacy PIN Sync</title>
+  <style>
+    :root { --bg:#070d1a; --card:#0f172a; --surface:#162238; --border:#1e293b; --text:#f8fafc; --muted:#94a3b8; --gold:#e2c04d; --emerald:#6ee7b7; --blue:#93c5fd; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:32px 20px 60px; font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+    .container { max-width:960px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; }
+    .hero { border-top:3px solid var(--gold); }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; background:rgba(226,192,77,.14); color:var(--gold); border:1px solid rgba(226,192,77,.35); }
+    h1 { font-family:Georgia,serif; font-size:26px; margin:12px 0 8px; }
+    h2 { font-family:Georgia,serif; font-size:18px; margin:0 0 10px; }
+    ul { margin:8px 0 0; padding-left:18px; color:#cbd5e1; font-size:13.5px; }
+    li { margin-bottom:6px; }
+    code { font-family:ui-monospace,monospace; font-size:12px; background:#0b1324; border:1px solid var(--border); padding:2px 6px; border-radius:6px; color:var(--blue); }
+    .ok { color:var(--emerald); font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="card hero">
+      <span class="badge">Git Push Audit Report • dev &rarr; main</span>
+      <h1>Cross-Device Privacy PIN Sync via Supabase Profiles</h1>
+      <p style="color:#cbd5e1;margin:0;font-size:14px;">Persists custom 5-digit Privacy PINs in <code>public.profiles.privacy_pin</code> so changing a PIN on one device immediately syncs to all other devices and invalidates the old PIN.</p>
+    </section>
+    <section class="card">
+      <h2>1. Rationale (Why)</h2>
+      <ul>
+        <li>Previously, custom Privacy PINs were stored only in device-local <code>localStorage</code>.</li>
+        <li>Syncing <code>privacy_pin</code> to <code>public.profiles</code> ensures a user who changes their Privacy PIN on one mobile/desktop device uses the new PIN everywhere and cannot unlock with the old PIN on another device.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>2. Code &amp; Architecture Breakdown (What)</h2>
+      <ul>
+        <li><code>supabase/migrations/20261206020000_profiles_privacy_pin.sql</code> &amp; <code>supabase/schema.sql</code>: Added <code>privacy_pin TEXT</code> column to <code>public.profiles</code>.</li>
+        <li><code>components/context/finance-context.tsx</code>: Loads <code>privacy_pin</code> from <code>public.profiles</code> on authenticated hydration and upserts <code>privacy_pin</code> to <code>public.profiles</code> in <code>setPrivacyPin</code>.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>3. Verification</h2>
+      <ul>
+        <li><span class="ok">PASSED:</span> <code>npx tsc --noEmit</code> exited with code 0.</li>
+        <li><strong>Branch Sync:</strong> Committed to <code>dev</code>, pushed to <code>origin/dev</code>, merged into <code>main</code>, and pushed to <code>origin/main</code>.</li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>
