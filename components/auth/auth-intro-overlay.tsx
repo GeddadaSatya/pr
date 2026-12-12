@@ -345,7 +345,7 @@ export function AuthIntroOverlay({ onRevealChange }: AuthIntroOverlayProps) {
             </svg>
           </div>
 
-          <h1 className="intro-brand-title font-serif text-2xl sm:text-3xl font-medium tracking-[0.12em] text-[#F8F4E6] uppercase">
+          <h1 className="intro-brand-title font-sans text-2xl sm:text-3xl font-bold tracking-[0.14em] text-[#F8F4E6] uppercase">
             PERSONAL TRACKER
           </h1>
           <p className="intro-brand-tagline mt-2.5 text-sm sm:text-base font-normal tracking-wide text-[#D9A741]">

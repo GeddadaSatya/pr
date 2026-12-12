@@ -183,7 +183,7 @@ export function PRBrandLoader({
         {variant === 'full' && (
           <>
             <h1
-              className={`pr-loader-title font-serif text-xl sm:text-2xl font-medium tracking-[0.12em] uppercase ${
+              className={`pr-loader-title font-sans text-xl sm:text-2xl font-bold tracking-[0.14em] uppercase ${
                 isDark ? 'text-[#F8F4E6]' : 'text-slate-900'
               }`}
             >

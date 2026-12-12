@@ -485,10 +485,10 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
       >
         {/* Mobile Brand Header (Shown only on < lg) */}
         <div className="lg:hidden w-full max-w-md mx-auto text-center mb-5">
-          <h1 className="font-serif text-[23px] font-medium tracking-tight text-slate-900 uppercase">
+          <h1 className="font-sans text-[22px] font-extrabold tracking-tight text-slate-900 dark:text-white uppercase">
             PERSONAL TRACKER
           </h1>
-          <p className="text-xs font-medium text-[#9a761e] mt-1 tracking-tight">
+          <p className="font-sans text-xs font-semibold text-[#9a761e] dark:text-[#f7d046] mt-1 tracking-tight">
             Track Today. Stay Ahead Tomorrow.
           </p>
         </div>
@@ -506,10 +506,10 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                 <span>PERSONAL WEALTH &amp; EXPENSE TRACKER</span>
               </div>
               {/* Brand Title & Core Value Proposition */}
-              <h1 className="font-serif text-4xl sm:text-5xl font-medium tracking-tight text-slate-900 mb-3">
+              <h1 className="font-sans text-3xl sm:text-[42px] font-extrabold tracking-tight text-slate-900 dark:text-white uppercase leading-tight mb-3">
                 PERSONAL TRACKER
               </h1>
-              <p className="text-xl sm:text-2xl font-bold text-[#b48e28] mb-5 tracking-tight">
+              <p className="font-sans text-xl sm:text-2xl font-bold text-[#b48e28] dark:text-[#f7d046] mb-5 tracking-tight">
                 Track Today. Stay Ahead Tomorrow.
               </p>
               <p className="text-slate-600 text-sm sm:text-base leading-relaxed max-w-lg font-sans">
@@ -612,7 +612,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       )}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <h2 className="font-serif text-xl lg:text-2xl font-medium text-slate-900 tracking-tight">
+                      <h2 className="font-sans text-xl lg:text-[22px] font-bold text-slate-900 dark:text-white tracking-tight">
                         {mode === 'login' && 'Sign In'}
                         {mode === 'forgot' && 'Forgot Password'}
                         {mode === 'register' && (registerSubmitted ? 'Check Your Email' : 'Create Account')}

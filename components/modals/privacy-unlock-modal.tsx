@@ -143,28 +143,24 @@ export function PrivacyUnlockModal() {
       <div className="w-full max-w-[380px] bg-white border border-slate-200/80 rounded-2xl p-6 shadow-2xl flex flex-col gap-4 relative animate-in zoom-in-95 duration-200">
         
         {/* Modal Header */}
-        <div className="flex items-start justify-between">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#fef9e7] border border-[#d4af37]/35 flex items-center justify-center text-[#b48e28] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#fef9e7] dark:bg-[#d4af37]/15 border border-[#d4af37]/35 flex items-center justify-center text-[#b48e28] dark:text-[#f7d046] shrink-0">
               <span className="material-symbols-outlined text-xl">
                 {step === 'unlock' ? 'lock' : step === 'verify-password' ? 'shield_person' : 'dialpad'}
               </span>
             </div>
             <div>
-              <h2 className="font-sans text-[15px] font-bold text-slate-900 leading-tight">
+              <h2 className="font-sans text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-tight tracking-tight">
                 {step === 'unlock' && 'Unlock Privacy Mode'}
-                {step === 'verify-password' && 'Confirm Account Password'}
+                {step === 'verify-password' && (isDemoSession ? 'Confirm Privacy PIN' : 'Confirm Account Password')}
                 {step === 'set-pin' && (privacyPin ? 'Change Custom PIN' : 'Set Custom PIN')}
               </h2>
-              <p className="text-[11.5px] text-slate-500 mt-0.5">
-                {step === 'unlock' && (
-                  isDemoSession
-                    ? 'Enter your 5-digit PIN to reveal masked balances'
-                    : (privacyPin ? 'Enter account password or custom PIN' : 'Enter account password to reveal values')
-                )}
-                {step === 'verify-password' && (isDemoSession ? "Enter '12345' (or custom PIN) to authorize PIN setup" : 'Verify account password to authorize PIN setup')}
-                {step === 'set-pin' && 'Create a custom PIN (3+ digits) for quick unlocking'}
-              </p>
+              {step === 'set-pin' && (
+                <p className="font-sans text-[11.5px] text-slate-500 mt-0.5">
+                  Create a custom PIN (3+ digits) for quick unlocking
+                </p>
+              )}
             </div>
           </div>
 
@@ -198,7 +194,7 @@ export function PrivacyUnlockModal() {
         {step === 'unlock' && (
           <form onSubmit={handleUnlock} className="flex flex-col gap-3.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              <label className="block font-sans text-[11px] font-bold text-slate-600 uppercase tracking-wider leading-normal mb-1.5">
                 {isDemoSession
                   ? 'AUTHORIZATION PIN'
                   : (privacyPin ? 'Account Password or PIN' : 'Account Password')}
@@ -280,7 +276,7 @@ export function PrivacyUnlockModal() {
         {step === 'verify-password' && (
           <form onSubmit={handleAuthorizePassword} className="flex flex-col gap-3.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              <label className="block font-sans text-[11px] font-bold text-slate-600 uppercase tracking-wider leading-normal mb-1.5">
                 {isDemoSession ? 'CUSTOM PIN' : 'Current Account Password'}
               </label>
               <div className="relative flex items-center">
@@ -341,7 +337,7 @@ export function PrivacyUnlockModal() {
                   </>
                 ) : (
                   <>
-                    <span>Confirm Password</span>
+                    <span>{isDemoSession ? 'Confirm PIN' : 'Confirm Password'}</span>
                     <span className="material-symbols-outlined text-sm">arrow_forward</span>
                   </>
                 )}
@@ -354,7 +350,7 @@ export function PrivacyUnlockModal() {
         {step === 'set-pin' && (
           <form onSubmit={handleSaveNewPin} className="flex flex-col gap-3.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              <label className="block font-sans text-[11px] font-bold text-slate-600 uppercase tracking-wider leading-normal mb-1.5">
                 {privacyPin ? 'New Custom PIN (min 3 digits)' : 'Set Custom PIN (min 3 digits)'}
               </label>
               <div className="relative flex items-center">
