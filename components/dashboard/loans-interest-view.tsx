@@ -8,6 +8,9 @@ import { BorrowerDetailView } from './borrower-detail-view';
 import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 import { EditBorrowerModal } from '@/components/modals/edit-entry-modal';
+import { computeBorrowerCombinedDue, parseDaysAway } from '@/lib/due-aggregator';
+import type { LoanAdvance, LoanRepayment } from '@/lib/types';
+import { CombinedSettleModal, CombinedSettleTarget } from './combined-settle-modal';
 import {
   DateFilterDropdown,
   DateFilterValue,
@@ -33,6 +36,14 @@ export interface BorrowerLoan {
   termLabel: string;
   nextDueDate: string;
   nextDueAmount: number;
+  repaymentMode?: 'equal_installments' | 'interest_only_bullet';
+  overdueAmount?: number;
+  overdueCount?: number;
+  carryForwardAmount?: number;
+  repayments?: LoanRepayment[];
+  advances?: LoanAdvance[];
+  mergedIntoBorrowerId?: string;
+  mergedAt?: string;
   dueCountdownText: string;
   dueCountdownType: 'critical' | 'warning' | 'normal';
   receivedAmount: number;
@@ -58,11 +69,12 @@ export interface BorrowerLoan {
 }
 
 export function LoansInterestView() {
-  const { privacyMode, borrowers, addBorrower, toggleBorrowerPaid, recordLoanRepayment } = useFinance();
+  const { privacyMode, borrowers, toggleBorrowerPaid, recordLoanRepayment, openModal } = useFinance();
 
   // Selected Borrower for Dossier / Customer Profile View
   const [selectedBorrower, setSelectedBorrower] = useState<BorrowerLoan | null>(null);
   const [editingBorrower, setEditingBorrower] = useState<BorrowerLoan | null>(null);
+  const [settleTarget, setSettleTarget] = useState<CombinedSettleTarget | null>(null);
   const [showLedgerDirectly, setShowLedgerDirectly] = useState(false);
 
   // View Mode: 'cards' or 'table'
@@ -72,17 +84,8 @@ export function LoansInterestView() {
   // Filter & Search states
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'grace'>('all');
+  const [upcomingFilter, setUpcomingFilter] = useState<'all' | 'critical' | 'week' | 'extended'>('all');
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ type: 'all' });
-
-  // New Loan Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formName, setFormName] = useState('');
-  const [formContact, setFormContact] = useState('');
-  const [formAmount, setFormAmount] = useState('');
-  const [formPaymentMode, setFormPaymentMode] = useState('Bank / UPI Transfer');
-  const [formRate, setFormRate] = useState('1.5');
-  const [formInterestType, setFormInterestType] = useState('Simple Monthly');
-  const [formDuration, setFormDuration] = useState('12');
 
   // Interactive Calculator State (starts clean and resets to default on reload)
   const [simPrincipal, setSimPrincipal] = useState<string>('');
@@ -90,6 +93,7 @@ export function LoansInterestView() {
   const [simInterestAmount, setSimInterestAmount] = useState<string>('');
   const [simTenure, setSimTenure] = useState<string>('');
   const [isCompound, setIsCompound] = useState<boolean>(false);
+  const [isBulletInterestOnly, setIsBulletInterestOnly] = useState<boolean>(false);
   const [showSchedule, setShowSchedule] = useState<boolean>(false);
   const [lastEdited, setLastEdited] = useState<'rate' | 'amount'>('rate');
 
@@ -335,7 +339,7 @@ export function LoansInterestView() {
                 resolve(canvas.toDataURL('image/png'));
                 return;
               }
-            } catch {}
+            } catch { }
             resolve(null);
           };
           logoImg.onerror = () => {
@@ -367,7 +371,13 @@ export function LoansInterestView() {
       doc.setFontSize(13);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(`${isCompound ? 'COMPOUND' : 'SIMPLE'} INTEREST REPAYMENT SCHEDULE`, 14, 32);
+      doc.text(
+        isBulletInterestOnly
+          ? 'INTEREST ONLY MODE REPAYMENT SCHEDULE'
+          : `${isCompound ? 'COMPOUND' : 'SIMPLE'} INTEREST REPAYMENT SCHEDULE`,
+        14,
+        32
+      );
 
       doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
@@ -402,23 +412,51 @@ export function LoansInterestView() {
       doc.setFontSize(9.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(180, 142, 40);
-      doc.text(isCompound ? 'Compound Interest' : 'Simple Interest', 20, 65);
+      doc.text(isBulletInterestOnly ? 'Interest-Only' : isCompound ? 'Compound Interest' : 'Simple Interest', 20, 65);
       doc.setTextColor(15, 23, 42);
       doc.text(`Rs. ${calcResults.totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 80, 65);
       doc.text(`Rs. ${calcResults.gross.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 140, 65);
 
       // 3. Schedule Table
+      const totalBackVal = Math.round(calcResults.gross);
+      const simpleBaseInst = Math.round(totalBackVal / m);
+      const simpleFinalInst = Math.max(0, totalBackVal - simpleBaseInst * (m - 1));
+      const isSimpleMode = !isCompound && !isBulletInterestOnly;
       const tableHead = [['Month', 'Opening Principal', 'Base Int.', 'Compound Interest', 'Total Month Payout', 'Closing Balance']];
-      const tableBody = monthlySchedule.rows.map((row) => [
-        `Month ${row.month}`,
-        `Rs. ${row.opening.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-        `Rs. ${row.baseInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-        row.interestOnInterest > 0
-          ? `+Rs. ${row.interestOnInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
-          : isCompound ? 'Rs. 0.00 (Base)' : 'Rs. 0.00',
-        `Rs. ${row.monthTotalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-        `Rs. ${row.closing.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-      ]);
+      const tableBody = monthlySchedule.rows.map((row) => {
+        const isLastMonth = row.month === m;
+        const isFinalBulletMonth = isBulletInterestOnly && isLastMonth;
+        const monthLabel = isFinalBulletMonth ? `Month ${row.month} (Final)` : `Month ${row.month}`;
+        const payoutVal = isSimpleMode
+          ? isLastMonth
+            ? simpleFinalInst
+            : simpleBaseInst
+          : isFinalBulletMonth
+            ? row.monthTotalInterest + P
+            : row.monthTotalInterest;
+        const simpleRemainingBalance = isLastMonth
+          ? 0
+          : Math.max(0, totalBackVal - simpleBaseInst * row.month);
+        const lastColVal = isBulletInterestOnly
+          ? isFinalBulletMonth
+            ? `Rs. ${Math.round(row.monthTotalInterest).toLocaleString('en-IN')} Interest + Rs. ${Math.round(P).toLocaleString('en-IN')} Principal`
+            : 'Monthly Interest'
+          : isSimpleMode
+            ? isLastMonth
+              ? `Rs. 0.00 (Final • Total = Rs. ${totalBackVal.toLocaleString('en-IN')})`
+              : `Rs. ${simpleRemainingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })} left`
+            : `Rs. ${row.closing.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+        return [
+          monthLabel,
+          `Rs. ${row.opening.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          `Rs. ${row.baseInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          row.interestOnInterest > 0
+            ? `+Rs. ${row.interestOnInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+            : isCompound ? 'Rs. 0.00 (Base)' : 'Rs. 0.00',
+          `Rs. ${payoutVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          lastColVal,
+        ];
+      });
 
       const runAutoTable = (autoTable as any).default || autoTable;
       runAutoTable(doc, {
@@ -476,7 +514,7 @@ export function LoansInterestView() {
       doc.setTextColor(148, 163, 184);
       doc.text('This repayment schedule is generated by Personal Tracker for private ledger documentation & borrower clarity.', 14, finalY + 13);
 
-      const fileName = `${isCompound ? 'Compound' : 'Simple'}_Interest_Schedule_Rs${Math.round(P)}_${m}M.pdf`;
+      const fileName = `${isBulletInterestOnly ? 'Interest_Only' : isCompound ? 'Compound' : 'Simple'}_Interest_Schedule_Rs${Math.round(P)}_${m}M.pdf`;
       doc.save(fileName);
       showToast(`Downloaded ${fileName}`);
     } catch (err: any) {
@@ -631,10 +669,25 @@ export function LoansInterestView() {
     });
   }, [borrowers, searchQuery, statusFilter, dateFilter]);
 
-  // Handle Mark as Paid
-  const handleMarkAsPaid = (id: string, name: string) => {
-    toggleBorrowerPaid(id);
-    showToast(`Payment status updated for ${name}`);
+  // Handle Mark as Paid -> opens Full / Oldest / Partial / Extra Payment modal
+  const handleMarkAsPaid = (b: BorrowerLoan) => {
+    const combined = computeBorrowerCombinedDue(b);
+    const maxOutstanding =
+      b.outstandingBalance !== undefined
+        ? Math.max(combined.combinedDueNow, b.outstandingBalance)
+        : Math.max(combined.combinedDueNow, b.totalReceivable - b.receivedAmount);
+    setSettleTarget({
+      kind: 'loan',
+      id: b.id,
+      name: b.name,
+      totalAmount: combined.combinedDueNow,
+      maxAmount: maxOutstanding,
+      oldestAmount: combined.oldestDueAmount,
+      duesCount: combined.totalDuesCount,
+      breakdownLabel:
+        combined.breakdownLabel ||
+        `Scheduled due: ₹${combined.combinedDueNow.toLocaleString('en-IN')}`,
+    });
   };
 
   // Helper: check if payment date is within T-1, T, T+1 or due window
@@ -709,9 +762,9 @@ export function LoansInterestView() {
           // Date is T, T-1, T+1 (Due Window) -> Show "Mark as Paid"
           <button
             type="button"
-            onClick={() => handleMarkAsPaid(b.id, b.name)}
-            className="px-3.5 py-1.5 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs inline-flex items-center justify-center shadow-2xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
-            title={`Mark payment as completed for ${b.name}`}
+            onClick={() => handleMarkAsPaid(b)}
+            className="px-3.5 py-1.5 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs inline-flex items-center justify-center shadow-2xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
+            title={`Record full, partial, or extra payment for ${b.name}`}
           >
             <span>Mark as Paid</span>
           </button>
@@ -778,66 +831,6 @@ export function LoansInterestView() {
     showToast('Exported loans & interest ledger to CSV');
   };
 
-  // Handle New Loan Submit
-  const handleCreateLoan = (e: React.FormEvent) => {
-    e.preventDefault();
-    const principal = parseFloat(formAmount) || 0;
-    if (!formName.trim() || principal <= 0) return;
-
-    const rate = parseFloat(formRate) || 1.5;
-    const duration = parseInt(formDuration, 10) || 12;
-
-    const initials = formName
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0].toUpperCase())
-      .join('');
-
-    const monthlyInterest = (principal * (rate / 100));
-    const totalExpected = principal + (monthlyInterest * duration);
-
-    const newLoan: BorrowerLoan = {
-      id: `borrower-${Date.now()}`,
-      name: formName.trim(),
-      initials: initials || 'LN',
-      avatarBg: 'bg-[#0f172a]',
-      avatarText: 'text-[#d4af37]',
-      badgeNumber: borrowers.length + 1,
-      contactOrNote: formContact.trim() || 'Direct Personal Loan',
-      principalAmount: principal,
-      paymentMode: formPaymentMode,
-      paymentModeIcon: formPaymentMode.includes('Cheque') ? 'history_edu' : formPaymentMode.includes('Cash') ? 'handshake' : 'account_balance',
-      dateGiven: 'Today, Just now',
-      interestRate: rate,
-      interestRatePeriod: formInterestType.includes('Yearly') ? '/ year' : '/ month',
-      payoutFrequency: formInterestType,
-      tenureMonths: duration,
-      termLabel: `${duration}-Month Term`,
-      nextDueDate: 'Next Month',
-      nextDueAmount: monthlyInterest,
-      dueCountdownText: '30 Days Remaining',
-      dueCountdownType: 'normal',
-      receivedAmount: 0,
-      totalReceivable: totalExpected,
-      progressPercent: 0,
-      status: 'active',
-      statusLabel: 'Active & Paying',
-      contractType: formInterestType,
-      priorityTag: 'Active Loan',
-      settlementChannel: formPaymentMode,
-      noteTitle: 'Agreement Note',
-      noteText: `${formInterestType} loan at ${rate}% interest for ${duration} months.`,
-    };
-
-    addBorrower(newLoan);
-    setIsModalOpen(false);
-    setFormName('');
-    setFormContact('');
-    setFormAmount('');
-    showToast(`Recorded new loan of ₹${principal.toLocaleString('en-IN')} to ${formName}`);
-  };
-
   if (selectedBorrower) {
     const currentSelectedBorrower = borrowers.find((b) => b.id === selectedBorrower.id) || selectedBorrower;
     return (
@@ -857,7 +850,7 @@ export function LoansInterestView() {
   }
 
   return (
-    <div className="flex flex-col w-full py-4 md:py-6 gap-6 animate-fade-in">
+    <div className="flex flex-col w-full pb-4 md:pb-6 gap-6 animate-fade-in">
       {/* Toast Notification */}
       {notification && (
         <div className="fixed top-20 right-4 z-60 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-top-3">
@@ -870,7 +863,7 @@ export function LoansInterestView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col">
           <AppBreadcrumb
-            className="mb-1"
+            className="mb-3"
             segments={[
               { label: 'Overview', tab: 'overview' },
               { label: 'Loans & Interest Ledger' },
@@ -879,7 +872,7 @@ export function LoansInterestView() {
           <h1 className="font-serif text-2xl md:text-3xl text-[#0f172a] font-normal tracking-tight">
             Money Given &amp; Interest Tracker
           </h1>
-          <p className="text-xs md:text-sm text-[#45464d] mt-0.5">
+          <p className="text-xs md:text-sm text-[#45464d] mt-1.5">
             Keep track of money you lent to people, interest rates, and when you get paid back.
           </p>
         </div>
@@ -897,11 +890,11 @@ export function LoansInterestView() {
 
           <button
             type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="w-[155px] h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-[#0f172a] border border-[#d4af37]/40 text-xs font-bold inline-flex items-center justify-center gap-2 shadow-2xs active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            onClick={() => openModal('loan')}
+            className="w-[155px] h-10 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/40 text-xs font-bold inline-flex items-center justify-center gap-2 shadow-2xs active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
             title="Create and record a new borrower loan agreement"
           >
-            <span className="material-symbols-outlined text-base shrink-0">add_circle</span>
+            <span className="material-symbols-outlined text-[18px] leading-none shrink-0">add</span>
             <span className="tracking-wide">Give New Loan</span>
           </button>
         </div>
@@ -915,7 +908,7 @@ export function LoansInterestView() {
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Total Lent
             </span>
-            <div className="w-8 h-8 rounded-lg bg-[#f8fafc] border border-slate-200/70 flex items-center justify-center text-[#0f172a]">
+            <div className="w-8 h-8 rounded-lg bg-[#faf9f6] border border-slate-200/70 flex items-center justify-center text-[#0f172a]">
               <span className="material-symbols-outlined text-base">payments</span>
             </div>
           </div>
@@ -970,7 +963,7 @@ export function LoansInterestView() {
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Expected Back
             </span>
-            <div className="w-8 h-8 rounded-lg bg-[#f8fafc] border border-slate-200/70 flex items-center justify-center text-[#0f172a]">
+            <div className="w-8 h-8 rounded-lg bg-[#faf9f6] border border-slate-200/70 flex items-center justify-center text-[#0f172a]">
               <span className="material-symbols-outlined text-base">account_balance</span>
             </div>
           </div>
@@ -1021,7 +1014,7 @@ export function LoansInterestView() {
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Repayment Rate
             </span>
-            <div className="w-8 h-8 rounded-lg bg-[#f8fafc] border border-slate-200/70 flex items-center justify-center text-emerald-800">
+            <div className="w-8 h-8 rounded-lg bg-[#faf9f6] border border-slate-200/70 flex items-center justify-center text-emerald-800">
               <span className="material-symbols-outlined text-base">verified</span>
             </div>
           </div>
@@ -1045,7 +1038,7 @@ export function LoansInterestView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: Interactive Calculator (7 cols) */}
         <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between min-w-0 max-w-full">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
+          <div className="flex items-start sm:items-center justify-between pb-3.5 border-b border-slate-100 flex-wrap gap-3">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl bg-[#fdf8ea] border border-[#d4af37]/30 flex items-center justify-center text-[#9a761e]">
                 <span className="material-symbols-outlined text-base">calculate</span>
@@ -1056,15 +1049,15 @@ export function LoansInterestView() {
               </div>
             </div>
 
-            {/* Actions: Reset, Simple vs Compound Mode & Download PDF */}
+            {/* Actions: Reset, Simple vs Compound vs Interest-Only Mode & Download PDF */}
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleResetCalculator}
-                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                className="h-8 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                 title="Reset calculator inputs"
               >
-                <span className="material-symbols-outlined text-sm text-[#9a761e]">restart_alt</span>
+                <span className="material-symbols-outlined text-sm text-[#9a761e] dark:text-[#f7d046]">restart_alt</span>
                 <span>Reset</span>
               </button>
 
@@ -1074,11 +1067,11 @@ export function LoansInterestView() {
                   type="button"
                   onClick={handleDownloadPDF}
                   disabled={isDownloadingPdf}
-                  className={`btn-shimmer ${isDownloadingPdf ? 'is-loading' : ''} h-8 px-2.5 rounded-lg border border-[#d4af37]/60 bg-[#e2c04d] hover:bg-[#c9a636] active:bg-[#9e7c20] text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer disabled:opacity-80`}
+                  className={`btn-shimmer ${isDownloadingPdf ? 'is-loading' : ''} h-8 px-2.5 rounded-xl border border-[#d4af37]/60 bg-[#f7d046] hover:bg-[#ecc135] active:bg-[#9e7c20] text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer disabled:opacity-80`}
                   title="Download Month-by-Month Schedule in PDF"
                 >
                   <span
-                    className="material-symbols-outlined text-xs leading-none shrink-0 text-amber-900 select-none"
+                    className="material-symbols-outlined text-xs leading-none shrink-0 text-slate-950 select-none"
                     style={{ fontSize: '13px', lineHeight: 1 }}
                   >
                     picture_as_pdf
@@ -1087,25 +1080,46 @@ export function LoansInterestView() {
                 </button>
               )}
 
-              {/* Simple vs Compound Mode */}
-              <div data-tour="loan-mode-toggle" className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/60">
+              {/* Simple vs Compound vs Interest-Only Mode */}
+              <div data-tour="loan-mode-toggle" className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
                 <button
                   type="button"
-                  onClick={() => setIsCompound(false)}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    !isCompound ? 'bg-[#0f172a] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  onClick={() => {
+                    setIsCompound(false);
+                    setIsBulletInterestOnly(false);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${!isCompound && !isBulletInterestOnly
+                      ? 'bg-[#0f172a] text-white dark:bg-[#f7d046] dark:text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-700/60'
+                    }`}
                 >
                   Simple
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsCompound(true)}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    isCompound ? 'bg-[#0f172a] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  onClick={() => {
+                    setIsCompound(true);
+                    setIsBulletInterestOnly(false);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${isCompound && !isBulletInterestOnly
+                      ? 'bg-[#0f172a] text-white dark:bg-[#f7d046] dark:text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-700/60'
+                    }`}
                 >
                   Compound
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCompound(false);
+                    setIsBulletInterestOnly(true);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${isBulletInterestOnly
+                      ? 'bg-[#0f172a] text-white dark:bg-[#f7d046] dark:text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-700/60'
+                    }`}
+                >
+                  Interest-Only
                 </button>
               </div>
             </div>
@@ -1124,7 +1138,7 @@ export function LoansInterestView() {
                   placeholder="0"
                   value={simPrincipal}
                   onChange={(e) => handlePrincipalChange(e.target.value)}
-                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 pl-7 pr-3 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                  className="w-full h-10 bg-[#faf9f6] border border-slate-200 pl-7 pr-3 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
                 />
               </div>
               <span className="text-[11px] text-[#76777d]">Principal sum</span>
@@ -1140,7 +1154,7 @@ export function LoansInterestView() {
                   placeholder="0"
                   value={simRate}
                   onChange={(e) => handleRateChange(e.target.value)}
-                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-3 pr-14 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                  className="w-full h-10 bg-[#faf9f6] border border-slate-200 px-3 pr-14 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">% / mo</span>
               </div>
@@ -1158,7 +1172,7 @@ export function LoansInterestView() {
                   placeholder="0"
                   value={simInterestAmount}
                   onChange={(e) => handleInterestAmountChange(e.target.value)}
-                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 pl-7 pr-12 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                  className="w-full h-10 bg-[#faf9f6] border border-slate-200 pl-7 pr-12 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">/ mo</span>
               </div>
@@ -1181,7 +1195,7 @@ export function LoansInterestView() {
                     const clean = e.target.value.replace(/[^0-9]/g, '');
                     setSimTenure(clean);
                   }}
-                  className="w-full h-10 bg-[#f8fafc] border border-slate-200 px-3 pr-10 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                  className="w-full h-10 bg-[#faf9f6] border border-slate-200 px-3 pr-10 rounded-xl text-xs md:text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all shadow-2xs"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#76777d] pointer-events-none font-medium">Mo</span>
               </div>
@@ -1213,11 +1227,10 @@ export function LoansInterestView() {
                     key={item.val}
                     type="button"
                     onClick={() => setSimTenure(item.val)}
-                    className={`h-10 rounded-xl text-xs font-semibold cursor-pointer transition-all flex items-center justify-center ${
-                      simTenure === item.val
+                    className={`h-10 rounded-xl text-xs font-semibold cursor-pointer transition-all flex items-center justify-center ${simTenure === item.val
                         ? 'bg-[#fdf8ea] border-2 border-[#d4af37] text-[#0f172a] font-bold shadow-2xs'
-                        : 'bg-[#f8fafc] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-300'
-                    }`}
+                        : 'bg-[#faf9f6] border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-300'
+                      }`}
                   >
                     {item.label}
                   </button>
@@ -1230,7 +1243,7 @@ export function LoansInterestView() {
           {/* Results Boxes */}
           <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Monthly Interest Card */}
-            <div className="bg-[#f8fafc] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
+            <div className="bg-[#faf9f6] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between h-5">
                   <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">
@@ -1282,7 +1295,7 @@ export function LoansInterestView() {
             </div>
 
             {/* Total Interest Card */}
-            <div className="bg-[#f8fafc] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
+            <div className="bg-[#faf9f6] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between h-5">
                   <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">
@@ -1312,7 +1325,7 @@ export function LoansInterestView() {
             </div>
 
             {/* Total You Get Back Card */}
-            <div className="bg-[#f8fafc] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
+            <div className="bg-[#faf9f6] p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between h-5">
                   <span className="text-[10px] text-[#76777d] block uppercase tracking-wider font-semibold">
@@ -1327,7 +1340,11 @@ export function LoansInterestView() {
                 </span>
               </div>
               <div className="mt-3 pt-1.5 border-t border-slate-200/60 text-[10px] text-slate-500 flex items-center justify-between">
-                <span>Maturity in {parsedTenure} months</span>
+                <span>
+                  {isBulletInterestOnly && parsedTenure > 1
+                    ? `M1-M${parsedTenure - 1}: ₹${Math.round(calcResults.monthly).toLocaleString('en-IN')}/mo • M${parsedTenure}: ₹${Math.round(parsedPrincipal + calcResults.monthly).toLocaleString('en-IN')}`
+                    : `Maturity in ${parsedTenure} months`}
+                </span>
               </div>
             </div>
           </div>
@@ -1367,11 +1384,11 @@ export function LoansInterestView() {
                     type="button"
                     onClick={handleDownloadPDF}
                     disabled={isDownloadingPdf}
-                    className={`btn-shimmer ${isDownloadingPdf ? 'is-loading' : ''} inline-flex items-center justify-center gap-1.5 h-7 px-2.5 text-xs font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:bg-[#9e7c20] border border-[#d4af37]/60 rounded-lg shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer shrink-0 disabled:opacity-80`}
+                    className={`btn-shimmer ${isDownloadingPdf ? 'is-loading' : ''} inline-flex items-center justify-center gap-1.5 h-7 px-2.5 text-xs font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:bg-[#9e7c20] border border-[#d4af37]/60 rounded-lg shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer shrink-0 disabled:opacity-80`}
                     title="Download schedule PDF to share with borrowers"
                   >
                     <span
-                      className="material-symbols-outlined text-[13px] leading-none shrink-0 text-amber-900 select-none"
+                      className="material-symbols-outlined text-[13px] leading-none shrink-0 text-slate-950 select-none"
                       style={{ fontSize: '13px', lineHeight: 1 }}
                     >
                       picture_as_pdf
@@ -1394,32 +1411,82 @@ export function LoansInterestView() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px]">
-                    {monthlySchedule.rows.map((row) => (
-                      <tr key={row.month} className="hover:bg-slate-50/70">
-                        <td className="py-2 px-3 font-bold text-[#0f172a] whitespace-nowrap">Month {row.month}</td>
-                        <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
-                          <AmountDisplay amount={row.opening} color="text-slate-600" size="xs" />
-                        </td>
-                        <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
-                          <AmountDisplay amount={row.baseInterest} color="text-slate-700" size="xs" />
-                        </td>
-                        <td className="py-2 px-3 whitespace-nowrap">
-                          {row.interestOnInterest > 0 ? (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/50">
-                              <AmountDisplay amount={row.interestOnInterest} prefix="+₹" color="text-emerald-700" size="xs" />
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 font-normal">₹0.00 {isCompound ? '(Base)' : ''}</span>
-                          )}
-                        </td>
-                        <td className="py-2 px-3 font-bold whitespace-nowrap">
-                          <AmountDisplay amount={row.monthTotalInterest} color="text-[#9a761e]" size="xs" weight="bold" />
-                        </td>
-                        <td className="py-2 px-3 text-right font-bold whitespace-nowrap">
-                          <AmountDisplay amount={row.closing} color="text-[#0f172a]" size="xs" weight="bold" />
-                        </td>
-                      </tr>
-                    ))}
+                    {monthlySchedule.rows.map((row) => {
+                      const isLastMonth = row.month === parsedTenure;
+                      const isFinalBulletMonth = isBulletInterestOnly && isLastMonth;
+                      const isSimpleMode = !isCompound && !isBulletInterestOnly;
+                      const totalBackVal = Math.round(calcResults.gross);
+                      const simpleBaseInst = Math.round(totalBackVal / Math.max(1, parsedTenure));
+                      const simpleFinalInst = Math.max(0, totalBackVal - simpleBaseInst * (Math.max(1, parsedTenure) - 1));
+                      const payoutAmount = isSimpleMode
+                        ? isLastMonth
+                          ? simpleFinalInst
+                          : simpleBaseInst
+                        : isFinalBulletMonth
+                          ? row.monthTotalInterest + parsedPrincipal
+                          : row.monthTotalInterest;
+                      return (
+                        <tr key={row.month} className="hover:bg-slate-50/70">
+                          <td className="py-2 px-3 font-bold text-[#0f172a] whitespace-nowrap">
+                            {isFinalBulletMonth ? `Month ${row.month} (Final)` : `Month ${row.month}`}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                            <AmountDisplay amount={row.opening} color="text-slate-600" size="xs" />
+                          </td>
+                          <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                            <AmountDisplay amount={row.baseInterest} color="text-slate-700" size="xs" />
+                          </td>
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            {row.interestOnInterest > 0 ? (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/50">
+                                <AmountDisplay amount={row.interestOnInterest} prefix="+₹" color="text-emerald-700" size="xs" />
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-normal">₹0.00 {isCompound ? '(Base)' : ''}</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 font-bold whitespace-nowrap">
+                            <AmountDisplay
+                              amount={payoutAmount}
+                              color="text-[#9a761e]"
+                              size="xs"
+                              weight="bold"
+                            />
+                          </td>
+                          <td className="py-2 px-3 text-right font-bold whitespace-nowrap">
+                            {isBulletInterestOnly ? (
+                              isFinalBulletMonth ? (
+                                <span className="text-[#9a761e] dark:text-[#f3d273]">
+                                  ₹{Math.round(row.monthTotalInterest).toLocaleString('en-IN')} Interest + ₹{Math.round(parsedPrincipal).toLocaleString('en-IN')} Principal
+                                </span>
+                              ) : (
+                                <span className="text-slate-700 dark:text-slate-200">
+                                  Monthly Interest
+                                </span>
+                              )
+                            ) : isSimpleMode ? (
+                              isLastMonth ? (
+                                <span className="text-emerald-700 dark:text-emerald-400">
+                                  ₹0.00 <span className="text-[10px] font-medium text-[#9a761e] dark:text-[#f3d273]">(Final • Total = ₹{totalBackVal.toLocaleString('en-IN')})</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-baseline gap-1.5">
+                                  <AmountDisplay
+                                    amount={Math.max(0, totalBackVal - simpleBaseInst * row.month)}
+                                    color="text-[#0f172a]"
+                                    size="xs"
+                                    weight="bold"
+                                  />
+                                  <span className="text-[10px] font-medium text-slate-400">left</span>
+                                </span>
+                              )
+                            ) : (
+                              <AmountDisplay amount={row.closing} color="text-[#0f172a]" size="xs" weight="bold" />
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1468,7 +1535,7 @@ export function LoansInterestView() {
           </div>
 
           {/* SVG Glow Curve or Clean Baseline */}
-          <div className="bg-[#f8fafc] p-3 rounded-xl border border-slate-200/80">
+          <div className="bg-[#faf9f6] p-3 rounded-xl border border-slate-200/80">
             {borrowers.length === 0 ? (
               <div className="h-20 flex flex-col items-center justify-center text-center text-slate-400">
                 <span className="material-symbols-outlined text-2xl text-slate-300 mb-0.5">show_chart</span>
@@ -1502,7 +1569,7 @@ export function LoansInterestView() {
           </div>
 
           {/* Option 2: Monthly Collection Health (Collected vs Pending) */}
-          <div className="p-3.5 rounded-xl bg-[#f8fafc] border border-slate-200/80 flex flex-col gap-2.5">
+          <div className="p-3.5 rounded-xl bg-[#faf9f6] border border-slate-200/80 flex flex-col gap-2.5">
             {/* Header: Title & Collection Status Badge */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1565,78 +1632,171 @@ export function LoansInterestView() {
       </div>
 
       {/* Upcoming Payments & Due Dates (Next 30 Days) Quick-Track Container */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-2xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 text-[#9a761e]">
-              <span className="material-symbols-outlined text-lg">event_upcoming</span>
-              <span className="text-sm md:text-base text-[#0f172a] font-bold tracking-tight">
-                Upcoming Payments &amp; Due Dates
-              </span>
-            </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold border border-slate-200">
-              Next 30 Days
-            </span>
-          </div>
+      {(() => {
+        const activeUpcoming = borrowers
+          .filter((b) => b.status !== 'paid')
+          .map((b) => {
+            const days = parseDaysAway(b.nextDueDate);
+            const bucket: 'critical' | 'week' | 'extended' =
+              b.dueCountdownType === 'critical' || b.status === 'grace' || (days !== null && days <= 2)
+                ? 'critical'
+                : b.dueCountdownType === 'warning' || (days !== null && days <= 7)
+                  ? 'week'
+                  : 'extended';
+            return { b, days: days ?? 999, bucket };
+          })
+          .sort((a, b) => a.days - b.days);
 
-          <div className="flex items-center gap-4 text-xs text-[#45464d] font-medium">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-rose-500" />
-              <span>Critical (&lt;48h)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>Next 7 Days</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-slate-400" />
-              <span>Extended Term</span>
-            </div>
-          </div>
-        </div>
+        const visibleUpcoming =
+          upcomingFilter === 'all'
+            ? activeUpcoming
+            : activeUpcoming.filter((item) => item.bucket === upcomingFilter);
 
-        {/* 4 Cards Grid OR Clean Zero State */}
-        {borrowers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 text-center text-slate-500 bg-[#f8fafc] rounded-xl border border-slate-200/80 my-1">
-            <span className="material-symbols-outlined text-3xl text-slate-400 mb-1.5">event_available</span>
-            <p className="text-sm font-semibold text-slate-800">No upcoming loan repayments due</p>
-            <p className="text-xs text-slate-500 mt-0.5">When you lend money or create a promissory contract, scheduled returns will appear here.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-1">
-            {borrowers.slice(0, 4).map((b, idx) => (
-              <div
-                key={b.id || idx}
-                onClick={() => setSelectedBorrower(b)}
-                className="bg-[#f8fafc] p-3.5 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col justify-between hover:border-[#d4af37] hover:shadow-xs transition-all cursor-pointer group"
-                title={`Click to view ${b.name}'s Dossier`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fdf8ea] border border-[#d4af37]/40 text-[#0f172a] text-[11px] font-bold">
-                    <span className="material-symbols-outlined text-[13px] text-[#9a761e]">timer</span>
-                    {b.nextDueDate ? `${b.nextDueDate}` : 'Active Term'}
-                  </span>
-                  <div className="flex flex-col text-right">
-                    <span className="text-[10px] text-[#76777d] uppercase">{b.contractType || 'Note'}</span>
-                    <span className="font-bold text-xs text-[#0f172a] leading-none">{b.interestRate}%</span>
+        return (
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 md:p-5 shadow-2xs space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#fdf8ea] border border-[#d4af37]/30 flex items-center justify-center text-[#9a761e] shrink-0">
+                  <span className="material-symbols-outlined text-xl">event_upcoming</span>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-base md:text-lg font-serif font-medium text-[#0f172a] tracking-tight">
+                      Upcoming Payments &amp; Due Dates
+                    </h2>
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold border border-slate-200/80">
+                      Next 30 Days
+                    </span>
                   </div>
-                </div>
-                <div className="my-1">
-                  <h3 className="font-semibold text-sm text-[#0f172a] leading-tight group-hover:text-[#9a761e] transition-colors flex items-center justify-between">
-                    <span>{b.name}</span>
-                    <span className="material-symbols-outlined text-xs text-slate-400 group-hover:text-[#9a761e]">chevron_right</span>
-                  </h3>
-                  <p className="text-xs text-[#76777d] truncate mt-0.5">{b.contactOrNote || 'Promissory Note'}</p>
-                </div>
-                <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-[10px] uppercase font-bold text-[#76777d]">PRINCIPAL</span>
-                  <AmountDisplay amount={b.principalAmount} privacyMode={privacyMode} size="sm" />
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {activeUpcoming.length} scheduled {activeUpcoming.length === 1 ? 'tranche' : 'tranches'} • Sorted by nearest due date
+                  </p>
                 </div>
               </div>
-            ))}
+
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-50 border border-slate-200/80 flex-wrap self-start lg:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setUpcomingFilter('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${upcomingFilter === 'all'
+                      ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  All ({activeUpcoming.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpcomingFilter('critical')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${upcomingFilter === 'critical'
+                      ? 'bg-white text-slate-900 font-semibold shadow-2xs border border-slate-200/80'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  <span>Critical (&lt;48h)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpcomingFilter('week')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${upcomingFilter === 'week'
+                      ? 'bg-white text-slate-900 font-semibold shadow-2xs border border-slate-200/80'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <span>Next 7 Days</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpcomingFilter('extended')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${upcomingFilter === 'extended'
+                      ? 'bg-white text-slate-900 font-semibold shadow-2xs border border-slate-200/80'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-slate-400" />
+                  <span>Extended Term</span>
+                </button>
+              </div>
+            </div>
+
+            {visibleUpcoming.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center text-slate-500 bg-[#faf9f6] rounded-xl border border-slate-200/80">
+                <span className="material-symbols-outlined text-3xl text-slate-400 mb-1.5">event_available</span>
+                <p className="text-sm font-semibold text-slate-800">No upcoming loan repayments in this window</p>
+                <p className="text-xs text-slate-500 mt-0.5">Switch filter or create a new loan agreement to track scheduled returns here.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {visibleUpcoming.slice(0, 4).map(({ b, bucket }, idx) => {
+                  const pillStyles =
+                    bucket === 'critical'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200/70'
+                      : bucket === 'week'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200/70'
+                        : 'bg-slate-100 text-slate-600 border-slate-200/80';
+                  const dotColor =
+                    bucket === 'critical'
+                      ? 'bg-rose-500'
+                      : bucket === 'week'
+                        ? 'bg-amber-500'
+                        : 'bg-slate-400';
+                  const rateDisplay =
+                    b.interestRate === 0
+                      ? '0%'
+                      : b.interestRatePeriod === '/ year'
+                        ? `${b.interestRate}% p.a.`
+                        : `${b.interestRate}%${b.interestRatePeriod === '/ month' ? '/mo' : ''}`;
+
+                  return (
+                    <div
+                      key={b.id || idx}
+                      onClick={() => setSelectedBorrower(b)}
+                      className="bg-[#faf9f6] p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37] hover:shadow-xs transition-all cursor-pointer group"
+                      title={`Click to view ${b.name}'s Dossier`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${pillStyles}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+                          <span>{b.nextDueDate || 'Active Term'}</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-lg bg-white border border-slate-200/90 text-[11px] font-bold text-slate-800 shrink-0">
+                          {rateDisplay}
+                        </span>
+                      </div>
+
+                      <div className="my-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                          {b.contractType || 'PROMISSORY NOTE'}
+                        </span>
+                        <h3 className="font-semibold text-sm text-[#0f172a] leading-tight group-hover:text-[#9a761e] transition-colors flex items-center justify-between">
+                          <span className="truncate">{b.name}</span>
+                          <span className="material-symbols-outlined text-sm text-slate-400 group-hover:text-[#9a761e] shrink-0">
+                            chevron_right
+                          </span>
+                        </h3>
+                        <p className="text-xs text-slate-500 truncate mt-1">
+                          {b.contactOrNote || b.phone || 'Promissory Note'}
+                        </p>
+                      </div>
+
+                      <div className="pt-2.5 mt-3 border-t border-slate-200/80 flex items-center justify-between">
+                        <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
+                          PRINCIPAL
+                        </span>
+                        <AmountDisplay amount={b.principalAmount} privacyMode={privacyMode} size="sm" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* People You Lent Money To (Master Ledger Container) */}
       <div data-tour="loan-directory" className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
@@ -1659,11 +1819,10 @@ export function LoansInterestView() {
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === 'table'
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'table'
                     ? 'bg-white text-[#0f172a] shadow-2xs font-bold'
                     : 'text-[#45464d] hover:text-[#0f172a]'
-                }`}
+                  }`}
                 title="Table View"
               >
                 <span className="material-symbols-outlined text-sm">table_chart</span>
@@ -1672,11 +1831,10 @@ export function LoansInterestView() {
               <button
                 type="button"
                 onClick={() => setViewMode('cards')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === 'cards'
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'cards'
                     ? 'bg-white text-[#0f172a] shadow-2xs font-bold'
                     : 'text-[#45464d] hover:text-[#0f172a]'
-                }`}
+                  }`}
                 title="List View (Cards)"
               >
                 <span className="material-symbols-outlined text-sm">view_agenda</span>
@@ -1694,7 +1852,7 @@ export function LoansInterestView() {
                 placeholder="Search borrower..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 w-full bg-[#f8fafc] border border-slate-200 pl-8 pr-3 rounded-xl text-xs text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
+                className="h-9 w-full bg-[#faf9f6] border border-slate-200 pl-8 pr-3 rounded-xl text-xs text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
               />
             </div>
 
@@ -1703,33 +1861,30 @@ export function LoansInterestView() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  statusFilter === 'all'
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${statusFilter === 'all'
                     ? 'bg-white text-[#0f172a] shadow-2xs'
                     : 'text-[#45464d] hover:text-[#0f172a]'
-                }`}
+                  }`}
               >
                 All ({borrowers.length})
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter('active')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  statusFilter === 'active'
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${statusFilter === 'active'
                     ? 'bg-white text-[#0f172a] shadow-2xs'
                     : 'text-[#45464d] hover:text-[#0f172a]'
-                }`}
+                  }`}
               >
                 Active ({activeCount})
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter('grace')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  statusFilter === 'grace'
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${statusFilter === 'grace'
                     ? 'bg-white text-[#0f172a] shadow-2xs'
                     : 'text-[#45464d] hover:text-[#0f172a]'
-                }`}
+                  }`}
               >
                 Grace ({graceCount})
               </button>
@@ -1742,7 +1897,7 @@ export function LoansInterestView() {
             <button
               type="button"
               onClick={handleExportCSV}
-              className="h-9 px-3 rounded-xl bg-white border border-slate-200 text-[#0f172a] text-xs font-semibold flex items-center gap-1 hover:bg-[#f8fafc] transition-all cursor-pointer shadow-2xs"
+              className="h-9 px-3 rounded-xl bg-white border border-slate-200 text-[#0f172a] text-xs font-semibold flex items-center gap-1 hover:bg-[#faf9f6] transition-all cursor-pointer shadow-2xs"
             >
               <span className="material-symbols-outlined text-sm">download</span>
               <span>Export</span>
@@ -1763,7 +1918,7 @@ export function LoansInterestView() {
                 <col className="w-[15%]" />
               </colgroup>
               <thead>
-                <tr className="bg-[#f8fafc] border-b border-slate-200 text-[#76777d] text-[11px] uppercase tracking-wider font-semibold">
+                <tr className="bg-[#faf9f6] border-b border-slate-200 text-[#76777d] text-[11px] uppercase tracking-wider font-semibold">
                   <th className="py-3 px-4">Borrower Name</th>
                   <th className="py-3 px-4">Amount &amp; Mode</th>
                   <th className="py-3 px-4">Rate &amp; Terms</th>
@@ -1781,99 +1936,99 @@ export function LoansInterestView() {
                   </tr>
                 ) : (
                   filteredBorrowers.map((b) => (
-                  <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
-                    {/* Borrower */}
-                    <td className="py-3.5 px-4">
-                      <div
-                        onClick={() => setSelectedBorrower(b)}
-                        className="flex items-center gap-2.5 cursor-pointer group"
-                        title={`Click to view ${b.name}'s Dossier & Profile`}
-                      >
+                    <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                      {/* Borrower */}
+                      <td className="py-3.5 px-4">
                         <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 transition-transform group-hover:scale-105 shadow-2xs ${b.avatarBg} ${b.avatarText}`}
+                          onClick={() => setSelectedBorrower(b)}
+                          className="flex items-center gap-2.5 cursor-pointer group"
+                          title={`Click to view ${b.name}'s Dossier & Profile`}
                         >
-                          {b.initials}
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                          <span className="font-semibold text-slate-900 truncate group-hover:text-[#9a761e] transition-colors flex items-center gap-1">
-                            <span>{b.name}</span>
-                            <span className="material-symbols-outlined text-[13px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                              chevron_right
-                            </span>
-                          </span>
-                          <span className="text-[11px] text-[#76777d] truncate">{b.contactOrNote}</span>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Amount & Payment Mode */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-col">
-                        <AmountDisplay amount={b.principalAmount} privacyMode={privacyMode} size="sm" />
-                        <div className="flex items-center gap-1 mt-0.5 text-[11px] text-[#45464d]">
-                          <span className="material-symbols-outlined text-xs text-[#9a761e]">
-                            {b.paymentModeIcon}
-                          </span>
-                          <span className="truncate">{b.paymentMode}</span>
-                        </div>
-                        <span className="text-[10px] text-[#76777d]">Given: {b.dateGiven}</span>
-                      </div>
-                    </td>
-
-                    {/* Interest Rate & Terms */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-1">
-                          <span className="font-bold text-[#9a761e]">{b.interestRate}%</span>
-                          <span className="text-[11px] text-[#45464d]">{b.interestRatePeriod}</span>
-                        </div>
-                        <span className="text-[11px] text-[#45464d] truncate">{b.payoutFrequency}</span>
-                        <span className="text-[10px] text-[#76777d]">{b.termLabel}</span>
-                      </div>
-                    </td>
-
-                    {/* Next Due Date */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-col">
-                        <span className="font-semibold text-slate-900">{b.nextDueDate}</span>
-                        <div className="inline-flex items-center gap-1 mt-0.5">
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#fdf8ea] text-[#0f172a] border border-[#d4af37]/30 text-[10px] font-semibold">
-                            <span className="material-symbols-outlined text-[11px] text-[#9a761e]">schedule</span>
-                            <AmountDisplay amount={b.nextDueAmount} privacyMode={privacyMode} size="xs" suffix=" Due" />
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Received / Total */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-col min-w-[130px]">
-                        <div className="flex justify-between items-center mb-1 text-[11px]">
-                          <AmountDisplay amount={b.receivedAmount} privacyMode={privacyMode} size="xs" />
-                          <span className="text-[#76777d] inline-flex items-baseline gap-1">
-                            <span>of</span>
-                            <AmountDisplay amount={b.totalReceivable} privacyMode={privacyMode} size="xs" />
-                          </span>
-                        </div>
-                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
                           <div
-                            className="bg-[#0f172a] h-full rounded-full transition-all duration-300"
-                            style={{ width: `${b.progressPercent}%` }}
-                          />
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 transition-transform group-hover:scale-105 shadow-2xs ${b.avatarBg} ${b.avatarText}`}
+                          >
+                            {b.initials}
+                          </div>
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-semibold text-slate-900 truncate group-hover:text-[#9a761e] transition-colors flex items-center gap-1">
+                              <span>{b.name}</span>
+                              <span className="material-symbols-outlined text-[13px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                                chevron_right
+                              </span>
+                            </span>
+                            <span className="text-[11px] text-[#76777d] truncate">{b.contactOrNote}</span>
+                          </div>
                         </div>
-                        <span className="text-[10px] text-[#76777d] mt-1">
-                          {b.progressPercent}% repaid
-                        </span>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Actions */}
-                    <td className="py-3.5 px-4 text-right">
-                      {renderActionButtons(b)}
-                    </td>
-                  </tr>
-                ))
-              )}
+                      {/* Amount & Payment Mode */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col">
+                          <AmountDisplay amount={b.principalAmount} privacyMode={privacyMode} size="sm" />
+                          <div className="flex items-center gap-1 mt-0.5 text-[11px] text-[#45464d]">
+                            <span className="material-symbols-outlined text-xs text-[#9a761e]">
+                              {b.paymentModeIcon}
+                            </span>
+                            <span className="truncate">{b.paymentMode}</span>
+                          </div>
+                          <span className="text-[10px] text-[#76777d]">Given: {b.dateGiven}</span>
+                        </div>
+                      </td>
+
+                      {/* Interest Rate & Terms */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-1">
+                            <span className="font-bold text-[#9a761e]">{b.interestRate}%</span>
+                            <span className="text-[11px] text-[#45464d]">{b.interestRatePeriod}</span>
+                          </div>
+                          <span className="text-[11px] text-[#45464d] truncate">{b.payoutFrequency}</span>
+                          <span className="text-[10px] text-[#76777d]">{b.termLabel}</span>
+                        </div>
+                      </td>
+
+                      {/* Next Due Date */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-slate-900">{b.nextDueDate}</span>
+                          <div className="inline-flex items-center gap-1 mt-0.5">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#fdf8ea] text-[#0f172a] border border-[#d4af37]/30 text-[10px] font-semibold">
+                              <span className="material-symbols-outlined text-[11px] text-[#9a761e]">schedule</span>
+                              <AmountDisplay amount={b.nextDueAmount} privacyMode={privacyMode} size="xs" suffix=" Due" />
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Received / Total */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col min-w-[130px]">
+                          <div className="flex justify-between items-center mb-1 text-[11px]">
+                            <AmountDisplay amount={b.receivedAmount} privacyMode={privacyMode} size="xs" />
+                            <span className="text-[#76777d] inline-flex items-baseline gap-1">
+                              <span>of</span>
+                              <AmountDisplay amount={b.totalReceivable} privacyMode={privacyMode} size="xs" />
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className="bg-[#0f172a] h-full rounded-full transition-all duration-300"
+                              style={{ width: `${b.progressPercent}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-[#76777d] mt-1">
+                            {b.progressPercent}% repaid
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-3.5 px-4 text-right">
+                        {renderActionButtons(b)}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -1895,8 +2050,8 @@ export function LoansInterestView() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                  onClick={() => openModal('loan')}
+                  className="px-4 py-2.5 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-sm">add</span>
                   <span>Lend Money / New Borrower</span>
@@ -1904,98 +2059,98 @@ export function LoansInterestView() {
               </div>
             ) : (
               filteredBorrowers.map((b) => (
-              <div
-                key={b.id}
-                className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-2xs hover:border-[#d4af37]/40 transition-all flex flex-col gap-3.5"
-              >
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3.2fr)_minmax(0,2.6fr)_minmax(0,2.1fr)_165px] items-center gap-4 lg:gap-6">
-                  {/* Left: Avatar + Details */}
-                  <div
-                    onClick={() => setSelectedBorrower(b)}
-                    className="flex items-start gap-3.5 cursor-pointer group min-w-0"
-                    title={`Click to view ${b.name}'s Dossier & Profile`}
-                  >
-                    <div className="relative shrink-0">
-                      <div
-                        className={`w-11 h-11 rounded-full font-bold flex items-center justify-center border border-slate-200 shadow-2xs text-sm transition-transform group-hover:scale-105 ${b.avatarBg} ${b.avatarText}`}
-                      >
-                        {b.initials}
-                      </div>
-                      {b.badgeNumber && (
-                        <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#d4af37] text-[#0f172a] font-bold text-[10px] flex items-center justify-center border border-white">
-                          {b.badgeNumber}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-[#0f172a] text-sm md:text-base leading-snug group-hover:text-[#9a761e] transition-colors flex items-center gap-1">
-                          <span>{b.name}</span>
-                          <span className="material-symbols-outlined text-sm text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                            arrow_forward
-                          </span>
-                        </span>
-                      </div>
-                      <span className="text-xs text-[#76777d] mt-0.5 truncate">{b.contactOrNote}</span>
-                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                        {b.contractType && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-[#45464d] border border-slate-200">
-                            {b.contractType}
-                          </span>
-                        )}
-                        {b.priorityTag && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#fdf8ea] text-[#9a761e] border border-[#d4af37]/30">
-                            {b.priorityTag}
+                <div
+                  key={b.id}
+                  className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-2xs hover:border-[#d4af37]/40 transition-all flex flex-col gap-3.5"
+                >
+                  <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3.2fr)_minmax(0,2.6fr)_minmax(0,2.1fr)_165px] items-center gap-4 lg:gap-6">
+                    {/* Left: Avatar + Details */}
+                    <div
+                      onClick={() => setSelectedBorrower(b)}
+                      className="flex items-start gap-3.5 cursor-pointer group min-w-0"
+                      title={`Click to view ${b.name}'s Dossier & Profile`}
+                    >
+                      <div className="relative shrink-0">
+                        <div
+                          className={`w-11 h-11 rounded-full font-bold flex items-center justify-center border border-slate-200 shadow-2xs text-sm transition-transform group-hover:scale-105 ${b.avatarBg} ${b.avatarText}`}
+                        >
+                          {b.initials}
+                        </div>
+                        {b.badgeNumber && (
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#d4af37] text-[#0f172a] font-bold text-[10px] flex items-center justify-center border border-white">
+                            {b.badgeNumber}
                           </span>
                         )}
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Middle Left: Balance Due Progress */}
-                  <div className="flex flex-col w-full min-w-0">
-                    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-                      <span className="text-[10px] text-[#76777d] uppercase font-semibold shrink-0">BALANCE DUE</span>
-                      <AmountDisplay amount={b.nextDueAmount} privacyMode={privacyMode} size="base" />
-                      <span className="text-xs text-[#76777d] inline-flex items-baseline gap-1">
-                        <span>/</span>
-                        <AmountDisplay amount={b.totalReceivable} privacyMode={privacyMode} size="sm" />
-                      </span>
+                      <div className="flex flex-col min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-[#0f172a] text-sm md:text-base leading-snug group-hover:text-[#9a761e] transition-colors flex items-center gap-1">
+                            <span>{b.name}</span>
+                            <span className="material-symbols-outlined text-sm text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                              arrow_forward
+                            </span>
+                          </span>
+                        </div>
+                        <span className="text-xs text-[#76777d] mt-0.5 truncate">{b.contactOrNote}</span>
+                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                          {b.contractType && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-[#45464d] border border-slate-200">
+                              {b.contractType}
+                            </span>
+                          )}
+                          {b.priorityTag && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#fdf8ea] text-[#9a761e] border border-[#d4af37]/30">
+                              {b.priorityTag}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden my-1">
-                      <div
-                        className="bg-[#eed885] h-full rounded-full transition-all duration-300"
-                        style={{ width: `${b.progressPercent}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between items-center text-[11px] text-[#76777d] whitespace-nowrap gap-1">
-                      <AmountDisplay amount={b.receivedAmount} privacyMode={privacyMode} size="xs" suffix="Paid to date" />
-                      <span className="font-semibold text-[#0f172a]">{b.progressPercent}% cleared</span>
-                    </div>
-                  </div>
 
-                  {/* Middle Right: Strict Due Date */}
-                  <div className="flex flex-col text-xs text-[#45464d] w-full min-w-0">
-                    <span className="text-[10px] uppercase font-semibold text-[#76777d]">STRICT DUE DATE</span>
-                    <div className="flex items-center gap-1 font-semibold text-[#0f172a] mt-0.5 whitespace-nowrap">
-                      <span className="material-symbols-outlined text-sm text-[#9a761e]">calendar_today</span>
-                      <span>{b.nextDueDate}</span>
-                      <span className="text-[11px] font-normal text-[#76777d]">({b.dueCountdownText})</span>
+                    {/* Middle Left: Balance Due Progress */}
+                    <div className="flex flex-col w-full min-w-0">
+                      <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                        <span className="text-[10px] text-[#76777d] uppercase font-semibold shrink-0">BALANCE DUE</span>
+                        <AmountDisplay amount={b.nextDueAmount} privacyMode={privacyMode} size="base" />
+                        <span className="text-xs text-[#76777d] inline-flex items-baseline gap-1">
+                          <span>/</span>
+                          <AmountDisplay amount={b.totalReceivable} privacyMode={privacyMode} size="sm" />
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden my-1">
+                        <div
+                          className="bg-[#eed885] h-full rounded-full transition-all duration-300"
+                          style={{ width: `${b.progressPercent}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between items-center text-[11px] text-[#76777d] whitespace-nowrap gap-1">
+                        <AmountDisplay amount={b.receivedAmount} privacyMode={privacyMode} size="xs" suffix="Paid to date" />
+                        <span className="font-semibold text-[#0f172a]">{b.progressPercent}% cleared</span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Right Actions: Eye symbol (View Dossier) & View Payment/s / Mark as Paid */}
-                  {renderActionButtons(b)}
+                    {/* Middle Right: Strict Due Date */}
+                    <div className="flex flex-col text-xs text-[#45464d] w-full min-w-0">
+                      <span className="text-[10px] uppercase font-semibold text-[#76777d]">STRICT DUE DATE</span>
+                      <div className="flex items-center gap-1 font-semibold text-[#0f172a] mt-0.5 whitespace-nowrap">
+                        <span className="material-symbols-outlined text-sm text-[#9a761e]">calendar_today</span>
+                        <span>{b.nextDueDate}</span>
+                        <span className="text-[11px] font-normal text-[#76777d]">({b.dueCountdownText})</span>
+                      </div>
+                    </div>
+
+                    {/* Right Actions: Eye symbol (View Dossier) & View Payment/s / Mark as Paid */}
+                    {renderActionButtons(b)}
+                  </div>
                 </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+              ))
+            )}
+          </div>
+        )}
 
         {/* Table Footer Meta & Summary */}
-        <div className="p-4 bg-[#f8fafc] border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[#45464d] text-xs font-medium">
+        <div className="p-4 bg-[#faf9f6] border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[#45464d] text-xs font-medium">
           <div className="flex items-center gap-2">
             <span>Showing {filteredBorrowers.length} of {borrowers.length} Active Loans</span>
             <span className="text-[#76777d]">•</span>
@@ -2029,140 +2184,35 @@ export function LoansInterestView() {
         </div>
       </div>
 
-      {/* Give New Loan Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-60 bg-[#0f172a]/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full relative">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#fdf8ea] border border-[#d4af37]/30 flex items-center justify-center text-[#9a761e]">
-                  <span className="material-symbols-outlined text-lg">note_add</span>
-                </div>
-                <h2 className="font-serif text-lg text-[#0f172a] font-bold">Give New Loan</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="w-8 h-8 rounded-lg bg-[#f8fafc] border border-slate-200 flex items-center justify-center text-[#45464d] hover:text-[#0f172a] cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateLoan} className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-[#45464d] uppercase font-semibold">Borrower Full Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="e.g. Ramesh Sharma"
-                    className="h-10 px-3 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-[#45464d] uppercase font-semibold">Borrower Phone / Email</label>
-                  <input
-                    type="text"
-                    value={formContact}
-                    onChange={(e) => setFormContact(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="h-10 px-3 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-[#45464d] uppercase font-semibold">Loan Amount (₹)</label>
-                  <input
-                    type="number"
-                    required
-                    value={formAmount}
-                    onChange={(e) => setFormAmount(e.target.value)}
-                    placeholder="20000"
-                    className="h-10 px-3 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-[#45464d] uppercase font-semibold">Payment Mode</label>
-                  <select
-                    value={formPaymentMode}
-                    onChange={(e) => setFormPaymentMode(e.target.value)}
-                    className="h-10 px-3 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all cursor-pointer"
-                  >
-                    <option>Bank / UPI Transfer</option>
-                    <option>Cheque</option>
-                    <option>Cash in Hand (Witnessed)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Rate (%)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    required
-                    value={formRate}
-                    onChange={(e) => setFormRate(e.target.value)}
-                    placeholder="1.5"
-                    className="h-10 px-3 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-[#45464d] uppercase font-semibold">Interest Type</label>
-                  <select
-                    value={formInterestType}
-                    onChange={(e) => setFormInterestType(e.target.value)}
-                    className="h-10 px-3 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all cursor-pointer"
-                  >
-                    <option>Simple Monthly</option>
-                    <option>Compound Monthly</option>
-                    <option>Flat Yearly</option>
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] text-[#45464d] uppercase font-semibold">Duration (Months)</label>
-                  <input
-                    type="number"
-                    required
-                    value={formDuration}
-                    onChange={(e) => setFormDuration(e.target.value)}
-                    placeholder="12"
-                    className="h-10 px-3 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 h-10 rounded-xl bg-[#f8fafc] border border-slate-200 text-xs font-semibold text-[#45464d] hover:text-[#0f172a] hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 h-10 rounded-xl bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-sm active:scale-[0.98]"
-                >
-                  Save &amp; Record Loan
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* Edit Borrower & Terms Modal */}
       <EditBorrowerModal
         borrower={editingBorrower}
         onClose={() => setEditingBorrower(null)}
         onSaved={showToast}
+      />
+
+      {/* Full / Partial / Extra Payment Settlement Modal */}
+      <CombinedSettleModal
+        target={settleTarget}
+        onClose={() => setSettleTarget(null)}
+        onConfirm={({ mode, paidAmount, remainingCarryForward }) => {
+          if (!settleTarget) return;
+          recordLoanRepayment(settleTarget.id, paidAmount, 'UPI', {
+            mode,
+            totalCombinedDue: settleTarget.totalAmount,
+          });
+          if (remainingCarryForward < 0) {
+            showToast(
+              `Recorded ₹${paidAmount.toLocaleString('en-IN')} from ${settleTarget.name}. Extra ₹${Math.abs(remainingCarryForward).toLocaleString('en-IN')} deducted from next due.`
+            );
+          } else if (remainingCarryForward > 0) {
+            showToast(
+              `Recorded ₹${paidAmount.toLocaleString('en-IN')} from ${settleTarget.name}. Remaining ₹${remainingCarryForward.toLocaleString('en-IN')} carried forward to next due.`
+            );
+          } else {
+            showToast(`Recorded full payment of ₹${paidAmount.toLocaleString('en-IN')} from ${settleTarget.name}.`);
+          }
+        }}
       />
     </div>
   );

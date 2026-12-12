@@ -47,6 +47,29 @@ export function UserGuideView() {
       ],
     },
     {
+      id: 'instant-view',
+      icon: 'bolt',
+      title: 'Instant View',
+      desc: 'See today’s urgent dues, interest collections, cash pulse, and 7-day radar in one unified command screen.',
+      intro:
+        'Instant View brings together everything needing your attention today (expected loan & friend collections, upcoming bills, instant cash coverage, and today’s spending) so you can settle or mark received in one tap.',
+      tab: 'instant-view',
+      faqs: [
+        {
+          q: 'How is Instant Cash coverage calculated?',
+          a: 'It compares your Instant (T+0) liquid holdings against your pending Payables & Dues to show whether obligations are Covered or in Shortfall.',
+        },
+        {
+          q: 'Can I settle bills or record loan interest directly from Instant View?',
+          a: 'Yes, click Settle Now on any payable or Mark Received on any borrower/friend collection without switching pages.',
+        },
+        {
+          q: 'How do I open Instant View on mobile?',
+          a: 'Tap the gold + button in the mobile bottom dock and select Instant View to open the full interactive bottom sheet.',
+        },
+      ],
+    },
+    {
       id: 'expenses',
       icon: 'menu_book',
       title: 'Expense Notebook',
@@ -61,7 +84,7 @@ export function UserGuideView() {
         },
         {
           q: 'Can I filter or export my expense ledger?',
-          a: 'Yes — use the search bar, category dropdown, and All Dates selector, or export via PDF Folio and CSV / Excel.',
+          a: 'Yes, use the search bar, category dropdown, and All Dates selector, or export via PDF Folio and CSV / Excel.',
         },
         {
           q: 'How do I edit an existing expense?',
@@ -141,7 +164,7 @@ export function UserGuideView() {
         },
         {
           q: 'Can I set a custom 5-digit Privacy PIN?',
-          a: 'Yes — click "Set Custom PIN" inside the Unlock Privacy Mode dialog and authorize the change with your account password.',
+          a: 'Yes, click "Set Custom PIN" inside the Unlock Privacy Mode dialog and authorize the change with your account password.',
         },
       ],
     },
@@ -179,7 +202,7 @@ export function UserGuideView() {
         },
         {
           q: 'Can I search through release notes?',
-          a: 'Yes — use the "Search release notes..." box in the Release Notes view to filter by feature or version.',
+          a: 'Yes, use the "Search release notes..." box in the Release Notes view to filter by feature or version.',
         },
       ],
     },
@@ -224,8 +247,8 @@ export function UserGuideView() {
               key={sec.id}
               className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden ${
                 isOpen
-                  ? 'border-[#e2c04d] shadow-sm'
-                  : 'border-slate-200/80 hover:border-[#e2c04d]/70 shadow-2xs'
+                  ? 'border-[#f7d046] shadow-sm'
+                  : 'border-slate-200/80 hover:border-[#f7d046]/70 shadow-2xs'
               }`}
             >
               {/* Top Row: Always Visible */}
@@ -267,7 +290,7 @@ export function UserGuideView() {
                       e.stopPropagation();
                       startTour(sec.id);
                     }}
-                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer"
                   >
                     <span className="text-[10px] leading-none">▶</span>
                     <span>Start Interactive Tour</span>
@@ -355,7 +378,7 @@ export function HelpSupportView() {
     {
       id: 'ledger-exports',
       q: 'Can I export my Expense Notebook and Payables for my tax advisor?',
-      a: 'Yes — inside Expense Notebook and Payables & Dues, use the PDF Folio and CSV / Excel export buttons to download clean, date-filtered statements ready for accounting or tax filing.',
+      a: 'Yes, inside Expense Notebook and Payables & Dues, use the PDF Folio and CSV / Excel export buttons to download clean, date-filtered statements ready for accounting or tax filing.',
     },
     {
       id: 'loan-schedules',
@@ -528,7 +551,7 @@ export function HelpSupportView() {
         </section>
 
         {/* Right: Priority Ticket / Send a Direct Message */}
-        <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 border-t-2 border-t-[#e2c04d] p-5 shadow-2xs">
+        <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 border-t-2 border-t-[#f7d046] p-5 shadow-2xs">
           <div className="mb-4">
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#b48e28]">
               Priority Ticket
@@ -599,7 +622,7 @@ export function HelpSupportView() {
               <div className="flex justify-end pt-1">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer"
                 >
                   <span>Submit Request</span>
                   <span className="material-symbols-outlined text-sm">send</span>

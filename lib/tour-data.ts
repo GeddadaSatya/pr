@@ -71,6 +71,65 @@ export const TOUR_UI_TEXT = {
 } as const;
 
 export const MODULE_TOURS: Record<string, ModuleTour> = {
+  'instant-view': {
+    id: 'instant-view',
+    name: { en: 'Instant View', te: 'ఇన్‌స్టంట్ వ్యూ (Instant View)' },
+    tab: 'instant-view',
+    completionAudio: {
+      en: '/audio/tour/en_instant_complete.mp3',
+      te: '/audio/tour/te_instant_complete.mp3',
+    },
+    steps: [
+      {
+        selector: '[data-tour="instant-kpis"]',
+        title: { en: 'Today at a Glance (Live KPIs)', te: 'ఈరోజు సారాంశం (Live KPIs)' },
+        body: {
+          en: 'See your To Collect Today, To Pay Today, and Instant Cash (T+0) coverage ratio in one glance. Click any card to jump to that module.',
+          te: 'ఈరోజు రావలసినవి, చెల్లించాల్సినవి మరియు తక్షణ నగదు కవరేజీని ఒకే చోట చూడండి. ఏ కార్డునైనా క్లిక్ చేసి ఆ పేజీకి వెళ్ళవచ్చు.',
+        },
+        audio: {
+          en: '/audio/tour/en_instant_0.mp3',
+          te: '/audio/tour/te_instant_0.mp3',
+        },
+      },
+      {
+        selector: '[data-tour="instant-payables"]',
+        title: { en: 'Bills & Payables Due Soon', te: 'త్వరలో చెల్లించాల్సిన బిల్లులు' },
+        body: {
+          en: 'Review urgent vendor bills and scheduled ACH items, and click Settle Now to pay and record them directly without leaving Instant View.',
+          te: 'తక్షణమే చెల్లించాల్సిన బిల్లులను చూసి, పేజీ మారకుండానే ఇక్కడి నుండే Settle Now క్లిక్ చేసి పూర్తి చేయండి.',
+        },
+        audio: {
+          en: '/audio/tour/en_instant_1.mp3',
+          te: '/audio/tour/te_instant_1.mp3',
+        },
+      },
+      {
+        selector: '[data-tour="instant-collections"]',
+        title: { en: 'Collections & Interest Due Today', te: 'ఈరోజు రావలసిన వడ్డీ & అడ్వాన్సులు' },
+        body: {
+          en: 'Track borrower interest installments and friend advances due today, call or open their dossier, and click Mark Received in one tap.',
+          te: 'ఈరోజు రావలసిన రుణ వాయిదాలు మరియు స్నేహితుల అడ్వాన్సులను చూసి, ఒక్క క్లిక్‌తో Mark Received నమోదు చేయండి.',
+        },
+        audio: {
+          en: '/audio/tour/en_instant_2.mp3',
+          te: '/audio/tour/te_instant_2.mp3',
+        },
+      },
+      {
+        selector: '[data-tour="instant-pulse"]',
+        title: { en: "Today's Cash Pulse & Ledger", te: 'ఈరోజు క్యాష్ పల్స్ & లెడ్జర్' },
+        body: {
+          en: 'Monitor today’s inflow vs outflow, daily spending target progress, and latest entries, or tap + Log Expense anytime.',
+          te: 'ఈరోజు ఆదాయం vs ఖర్చు, రోజువారీ ఖర్చు లక్ష్యం మరియు తాజా లావాదేవీలను ఇక్కడ గమనించండి.',
+        },
+        audio: {
+          en: '/audio/tour/en_instant_3.mp3',
+          te: '/audio/tour/te_instant_3.mp3',
+        },
+      },
+    ],
+  },
   overview: {
     id: 'overview',
     name: { en: 'Overview & Net Worth', te: 'ఓవర్‌వ్యూ & నెట్ వర్త్' },
@@ -155,8 +214,8 @@ export const MODULE_TOURS: Record<string, ModuleTour> = {
         selector: '[data-tour="exp-input"]',
         title: { en: 'Natural Language Expense Input', te: 'సులభమైన ఖర్చు నమోదు బాక్స్' },
         body: {
-          en: 'Type spending naturally—like "420 at Cafe via UPI"—and Personal Tracker parses the description and amount automatically.',
-          te: '"420 at Cafe via UPI" వంటి సాధారణ వాక్యంలో ఖర్చును టైప్ చేయండి—వివరాలు మరియు మొత్తం ఆటోమేటిక్‌గా గుర్తించబడతాయి.',
+          en: 'Type spending naturally, like "420 at Cafe via UPI", and Personal Tracker parses the description and amount automatically.',
+          te: '"420 at Cafe via UPI" వంటి సాధారణ వాక్యంలో ఖర్చును టైప్ చేయండి, వివరాలు మరియు మొత్తం ఆటోమేటిక్‌గా గుర్తించబడతాయి.',
         },
         audio: {
           en: '/audio/tour/en_expenses_0.mp3',
@@ -226,7 +285,7 @@ export const MODULE_TOURS: Record<string, ModuleTour> = {
         selector: '[data-tour="pay-list"]',
         title: { en: 'Accounts Payable Master Ledger', te: 'బాకీ ఉన్న బిల్లుల జాబితా' },
         body: {
-          en: 'All scheduled bills are tracked with status badges and settlement actions—updates sync directly with Overview.',
+          en: 'All scheduled bills are tracked with status badges and settlement actions. Updates sync directly with Overview.',
           te: 'షెడ్యూల్ చేసిన అన్ని బిల్లులు వాటి గడువు తేదీలు మరియు సెటిల్‌మెంట్ ఆప్షన్లతో ఇక్కడ కనిపిస్తాయి.',
         },
         audio: {
@@ -355,7 +414,7 @@ export const MODULE_TOURS: Record<string, ModuleTour> = {
         selector: '[data-tour="assets-add-btn"]',
         title: { en: 'Register New Asset', te: 'కొత్త ఆస్తిని నమోదు చేయండి' },
         body: {
-          en: 'Click "Register New Asset" anytime to add bank deposits, bullion, or property—your Overview net worth updates live.',
+          en: 'Click "Register New Asset" anytime to add bank deposits, bullion, or property. Your Overview net worth updates live.',
           te: 'బ్యాంక్ డిపాజిట్లు, బంగారం లేదా ఆస్తులను జోడించడానికి "Register New Asset" పై క్లిక్ చేయండి.',
         },
         audio: {

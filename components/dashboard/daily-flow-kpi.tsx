@@ -1,16 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useFinance } from '@/components/context/finance-context';
 import { formatCurrency } from '@/lib/utils';
+import { groupPeerReceivablesByFriend } from '@/lib/due-aggregator';
+import { CombinedSettleModal, CombinedSettleTarget } from './combined-settle-modal';
 
 interface DailyFlowKpiProps {
   onOpenDayLedger?: () => void;
 }
 
 export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
-  const { expenses, privacyMode, peerReceivables, markReceivableReceived, openModal, isDemoSession } = useFinance();
+  const { expenses, privacyMode, peerReceivables, settlePeerReceivables, openModal, isDemoSession } = useFinance();
   const [isPendingExpanded, setIsPendingExpanded] = useState(false);
+  const [expandedFriendKey, setExpandedFriendKey] = useState<string | null>(null);
+  const [settleTarget, setSettleTarget] = useState<CombinedSettleTarget | null>(null);
 
   // Dynamic calculations based on active expenses
   const todayExpenses = expenses.filter(
@@ -272,8 +276,8 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-bold text-slate-800 group-hover/banner:text-emerald-950 transition-colors">
                 {pendingReceivables.length > 0
-                  ? `${pendingReceivables.length} ${pendingReceivables.length === 1 ? 'Advance' : 'Advances'} Pending`
-                  : 'Friend Advances (Recoverable)'}
+                  ? `Peer Receivables (${pendingReceivables.length})`
+                  : 'Peer Receivables'}
               </span>
               {pendingReceivables.length > 0 && (
                 <>
@@ -331,49 +335,106 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
           </div>
         </div>
 
-        {/* Detailed Advances List (ONLY shown when expanded - COLLAPSED BY DEFAULT ON ALL SCREENS) */}
+        {/* Detailed Advances List (Grouped by Friend so overdue + current dues show combined) */}
         {isPendingExpanded && pendingReceivables.length > 0 && (
           <div
             className="flex flex-col divide-y divide-emerald-100/80 pt-2 border-t border-emerald-100/80 animate-fade-in"
             onClick={(e) => e.stopPropagation()}
           >
-            {pendingReceivables.map((item) => (
-              <div key={item.id} className="py-2.5 flex items-center justify-between gap-3 first:pt-1 last:pb-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                  <div className="flex flex-col min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-xs text-slate-900">{item.friendName}</span>
-                      <span className="text-[11px] text-slate-400">•</span>
-                      <span className="font-bold text-xs font-serif text-slate-900">
-                        {privacyMode
-                          ? '••••'
-                          : `₹${item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
-                      </span>
+            {groupPeerReceivablesByFriend(pendingReceivables).map((group) => {
+              const isFriendExpanded = expandedFriendKey === group.friendKey;
+              return (
+                <div key={group.friendKey} className="py-2.5 first:pt-1 last:pb-0 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                      <div className="flex flex-col min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-xs text-slate-900">{group.friendName}</span>
+                          <span className="text-[11px] text-slate-400">•</span>
+                          <span className="font-bold text-xs font-serif text-slate-900">
+                            {privacyMode
+                              ? '••••'
+                              : `₹${group.combinedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
+                          </span>
+                          {group.isCombined && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedFriendKey(isFriendExpanded ? null : group.friendKey)
+                              }
+                              className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold cursor-pointer hover:bg-amber-200"
+                            >
+                              {group.duesCount} Dues Combined {isFriendExpanded ? '▲' : '▼'}
+                            </button>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-500 truncate">
+                          {group.breakdownLabel}
+                        </span>
+                      </div>
                     </div>
-                    <span className="text-[11px] text-slate-500 truncate">
-                      Given {item.dateGiven} via {item.paymentMethod} {item.note ? `• ${item.note}` : ''}
-                    </span>
-                  </div>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    markReceivableReceived(item.id);
-                  }}
-                  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 shadow-xs transition-all shrink-0 cursor-pointer"
-                  title={`Mark ₹${item.amount} from ${item.friendName} as received`}
-                >
-                  <span className="material-symbols-outlined text-sm">check</span>
-                  <span>Received</span>
-                </button>
-              </div>
-            ))}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSettleTarget({
+                          kind: 'peer',
+                          id: group.oldestItem.id,
+                          ids: group.items.map((it) => it.id),
+                          name: group.friendName,
+                          totalAmount: group.combinedAmount,
+                          oldestAmount: group.oldestAmount,
+                          duesCount: group.duesCount,
+                          breakdownLabel: group.breakdownLabel,
+                          itemLines: group.items.map((it) => ({
+                            label: it.note || `Via ${it.paymentMethod}`,
+                            amount: it.amount,
+                            date: it.dateGiven,
+                          })),
+                        });
+                      }}
+                      className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 shadow-xs transition-all shrink-0 cursor-pointer"
+                      title={`Mark ₹${group.combinedAmount} from ${group.friendName} as received`}
+                    >
+                      <span className="material-symbols-outlined text-sm">check</span>
+                      <span>Received</span>
+                    </button>
+                  </div>
+
+                  {group.isCombined && isFriendExpanded && (
+                    <div className="ml-4 pl-3 border-l-2 border-emerald-200 space-y-1.5">
+                      {group.items.map((sub) => (
+                        <div key={sub.id} className="flex items-center justify-between text-[11px] text-slate-600">
+                          <span className="truncate pr-2">
+                            {sub.dateGiven} • {sub.note || sub.paymentMethod}
+                          </span>
+                          <span className="font-semibold text-slate-900 shrink-0">
+                            {privacyMode ? '••••' : `₹${sub.amount.toLocaleString('en-IN')}`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
+
+      <CombinedSettleModal
+        target={settleTarget}
+        onClose={() => setSettleTarget(null)}
+        onConfirm={({ mode, paidAmount }) => {
+          if (!settleTarget) return;
+          settlePeerReceivables(settleTarget.ids || [settleTarget.id], {
+            mode,
+            paidAmount,
+          });
+        }}
+      />
     </div>
   );
 }

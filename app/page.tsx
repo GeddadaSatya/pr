@@ -19,6 +19,8 @@ import { DayLedgerView } from '@/components/dashboard/day-ledger-view';
 import { AssetsHoldingsView } from '@/components/dashboard/assets-holdings-view';
 import { VersionTrackingView } from '@/components/dashboard/version-tracking-view';
 import { UserGuideView, HelpSupportView } from '@/components/dashboard/support-views';
+import { InstantViewPage } from '@/components/dashboard/instant-view';
+import { NotesView } from '@/components/dashboard/notes-view';
 import { TransactionModal } from '@/components/modals/transaction-modal';
 import { AuthModal } from '@/components/modals/auth-modal';
 import { PrivacyUnlockModal } from '@/components/modals/privacy-unlock-modal';
@@ -67,7 +69,7 @@ function DashboardContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc]">
+    <div className="min-h-screen bg-[#faf9f6]">
       {/* Mobile Top Header (< 780px) */}
       <MobileHeader />
 
@@ -80,10 +82,12 @@ function DashboardContent() {
         <Header />
 
         {/* Dashboard Main Canvas */}
-        <main className="w-full pt-20 pb-28 md:pt-20 md:pb-12 bg-[#f8fafc] min-h-[calc(100vh-4rem)]">
+        <main className="w-full pt-20 pb-28 md:pt-20 md:pb-12 bg-[#faf9f6] min-h-[calc(100vh-4rem)]">
           <div className="flex flex-col w-full px-4 md:px-0 md:w-[80%] mx-auto gap-5 md:gap-6">
             {isHydrating ? (
               <DashboardShimmer />
+            ) : activeTab === 'instant-view' ? (
+              <InstantViewPage onOpenDayLedger={handleOpenDayLedger} />
             ) : activeTab === 'expenses' ? (
               <ExpenseNotebookView onOpenDayLedger={handleOpenDayLedger} />
             ) : activeTab === 'day-ledger' ? (
@@ -102,6 +106,8 @@ function DashboardContent() {
               <LoansInterestView />
             ) : activeTab === 'assets' ? (
               <AssetsHoldingsView />
+            ) : activeTab === 'notes' ? (
+              <NotesView />
             ) : activeTab === 'release-notes' || activeTab === 'version-tracking' ? (
               <VersionTrackingView />
             ) : activeTab === 'user-guide' ? (

@@ -119,7 +119,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
       return 'bg-[#fff7ed] text-[#c2410c] border border-amber-200/60';
     }
     if (c.includes('hardware')) {
-      return 'bg-[#f8fafc] text-[#334155] border border-slate-200';
+      return 'bg-[#faf9f6] text-[#334155] border border-slate-200';
     }
     if (c.includes('wellness')) {
       return 'bg-[#f0fdfa] text-[#0f766e] border border-teal-200/60';
@@ -276,7 +276,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <AppBreadcrumb
-            className="mb-1"
+            className="mb-3"
             segments={[
               { label: 'Overview', tab: 'overview' },
               { label: 'Expense Notebook' },
@@ -285,7 +285,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
           <h1 className="text-2xl md:text-3xl font-serif font-bold text-slate-900 tracking-tight">
             Expense Journal
           </h1>
-          <p className="text-xs md:text-sm text-slate-500 mt-1">
+          <p className="text-xs md:text-sm text-slate-500 mt-1.5">
             Detailed daily log of expenditures, bills, and tax receipts.
           </p>
         </div>
@@ -293,7 +293,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         <button
           type="button"
           onClick={() => openModal('expense')}
-          className="h-10 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          className="h-10 px-4 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer self-start sm:self-auto"
         >
           <span className="material-symbols-outlined text-base">add</span>
           <span>New Entry</span>
@@ -439,7 +439,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
           <button
             data-tour="exp-save-btn"
             type="submit"
-            className="h-11 px-5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+            className="h-11 px-5 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
           >
             <span>Save Expense</span>
             <span className="material-symbols-outlined text-base">arrow_forward</span>
@@ -829,7 +829,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
                   setQuickInput('');
                   setSelectedQuickCategory(null);
                 }}
-                className="w-full sm:w-auto h-9 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                className="w-full sm:w-auto h-9 px-4 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <span>Open New Entry Form</span>
                 <span className="material-symbols-outlined text-xs">arrow_forward</span>

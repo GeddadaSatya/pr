@@ -19,7 +19,7 @@ export function AppBreadcrumb({ segments, className = '' }: AppBreadcrumbProps) 
   const { setActiveTab } = useFinance();
 
   return (
-    <nav aria-label="Breadcrumb" className={`flex items-center text-xs text-slate-500 space-x-2 flex-wrap ${className}`}>
+    <nav aria-label="Breadcrumb" className={`flex items-center text-xs text-slate-500 gap-2.5 flex-wrap mb-3 ${className}`}>
       {segments.map((seg, idx) => {
         const isLast = idx === segments.length - 1;
         const isClickable = !isLast && Boolean(seg.onClick || seg.tab);

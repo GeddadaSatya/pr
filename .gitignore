@@ -57,6 +57,7 @@ supabase/.temp/
 
 # Temporary test screenshots & showcase files
 scratch/
+docs/
 docs/push-reports/*.png
 docs/push-reports/*.jpg
 docs/push-reports/icon_showcase.html

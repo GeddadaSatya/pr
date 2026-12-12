@@ -15,6 +15,9 @@ import {
   LoanAdvance,
   LoanRepayment,
   LoanDocument,
+  NoteItem,
+  MergeAuditEntry,
+  LoanModalPrefill,
 } from '@/lib/types';
 import {
   INITIAL_EXPENSES,
@@ -24,6 +27,7 @@ import {
   INITIAL_ASSETS,
   INITIAL_NOTIFICATIONS,
   INITIAL_PEER_RECEIVABLES,
+  INITIAL_NOTES,
   INITIAL_USER,
 } from '@/lib/mock-data';
 
@@ -32,6 +36,7 @@ export interface ModalInitialData {
   amount?: string;
   category?: string;
   source?: 'quick-add' | 'header';
+  loanPrefill?: LoanModalPrefill;
 }
 
 export interface DayLedgerComputation {
@@ -57,9 +62,12 @@ interface FinanceContextType {
   payables: PayableItem[];
   loans: LoanItem[];
   borrowers: BorrowerLoan[];
+  allBorrowers: BorrowerLoan[];
+  mergeAuditLogs: MergeAuditEntry[];
   assets: AssetHolding[];
   peerReceivables: PeerReceivableItem[];
   notifications: NotificationItem[];
+  notes: NoteItem[];
   userProfile: UserProfile;
   unreadNotificationsCount: number;
   isDemoSession: boolean;
@@ -133,8 +141,30 @@ interface FinanceContextType {
   // CRUD Operations: Loans & Borrowers
   addLoan: (loan: Omit<LoanItem, 'id' | 'status'> & { id?: string }) => void;
   addBorrower: (borrower: Omit<BorrowerLoan, 'id'> & { id?: string }) => void;
-  recordLoanRepayment: (borrowerId: string, amount: number, method?: string) => void;
+  recordLoanRepayment: (
+    borrowerId: string,
+    amount: number,
+    method?: string,
+    options?: { mode?: 'all' | 'oldest' | 'partial'; totalCombinedDue?: number }
+  ) => void;
   addLoanAdvance: (borrowerId: string, advance: Omit<LoanAdvance, 'id'>) => void;
+  addAdvanceToBorrower: (
+    borrowerId: string,
+    loanInput: {
+      principalAmount: number;
+      interestRate: number;
+      interestRatePeriod: '/ month' | '/ year' | 'flat rate';
+      tenureMonths: number;
+      totalReceivable: number;
+      nextDueAmount: number;
+      nextDueDate: string;
+      paymentMode: string;
+      contractType?: string;
+      noteText?: string;
+    }
+  ) => void;
+  mergeBorrowers: (primaryId: string, secondaryId: string) => void;
+  unmergeBorrower: (primaryId: string, secondaryId: string) => void;
   addLoanDocument: (borrowerId: string, document: Omit<LoanDocument, 'id'>) => void;
   updateBorrowerProfile: (borrowerId: string, updates: Partial<BorrowerLoan>) => void;
   toggleBorrowerPaid: (borrowerId: string) => void;
@@ -149,11 +179,23 @@ interface FinanceContextType {
   addPeerReceivable: (receivable: Omit<PeerReceivableItem, 'id' | 'status'>) => void;
   updatePeerReceivable: (id: string, updates: Partial<PeerReceivableItem>) => void;
   markReceivableReceived: (id: string) => void;
+  settlePeerReceivables: (
+    ids: string[],
+    options?: { mode?: 'all' | 'oldest' | 'partial'; paidAmount?: number; method?: string }
+  ) => void;
 
   // Notifications
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   dismissNotification: (id: string) => void;
+
+  // Notes & Memos
+  addNote: (input: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateNote: (id: string, updates: Partial<NoteItem>) => Promise<void>;
+  deleteNote: (id: string) => Promise<void>;
+  notesPreFilter: { category?: 'all' | 'loan_followup' | 'bill_tax' | 'ledger_notes' | 'alerts'; entityName?: string } | null;
+  setNotesPreFilter: (filter: { category?: 'all' | 'loan_followup' | 'bill_tax' | 'ledger_notes' | 'alerts'; entityName?: string } | null) => void;
+  openNotesForEntity: (entityName: string, category?: 'all' | 'loan_followup' | 'bill_tax' | 'ledger_notes' | 'alerts') => void;
 
   // Dynamic Day Ledger Computation
   computeDayLedger: (dateKey: string) => DayLedgerComputation;
@@ -169,10 +211,24 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // Primary Entity Collections with Initial Seeding
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [payables, setPayables] = useState<PayableItem[]>([]);
-  const [borrowers, setBorrowers] = useState<BorrowerLoan[]>([]);
+  const [allBorrowers, setBorrowers] = useState<BorrowerLoan[]>([]);
+  const borrowers = useMemo(() => allBorrowers.filter((b) => !b.mergedIntoBorrowerId), [allBorrowers]);
+  const [mergeAuditLogs, setMergeAuditLogs] = useState<MergeAuditEntry[]>([]);
   const [assets, setAssets] = useState<AssetHolding[]>([]);
   const [peerReceivables, setPeerReceivables] = useState<PeerReceivableItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notes, setNotes] = useState<NoteItem[]>([]);
+  const [notesPreFilter, setNotesPreFilter] = useState<{
+    category?: 'all' | 'loan_followup' | 'bill_tax' | 'ledger_notes' | 'alerts';
+    entityName?: string;
+  } | null>(null);
+  const openNotesForEntity = (
+    entityName: string,
+    category: 'all' | 'loan_followup' | 'bill_tax' | 'ledger_notes' | 'alerts' = 'all'
+  ) => {
+    setNotesPreFilter({ entityName, category });
+    setActiveTab('notes');
+  };
   const [userProfile, setUserProfile] = useState<UserProfile>({
     name: 'Executive Client',
     email: '',
@@ -354,17 +410,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           loadUserScoped<AssetHolding[]>('assets', setAssets, []);
           loadUserScoped<PeerReceivableItem[]>('peer_receivables', setPeerReceivables, []);
           loadUserScoped<NotificationItem[]>('notifications', setNotifications, []);
+          loadUserScoped<NoteItem[]>('notes', setNotes, []);
 
           // Full Supabase DB sync across all SaaS tables for authenticated user
           authUserIdRef.current = user.id;
           try {
-            const [expRes, payRes, borRes, assetRes, prRes, profRes] = await Promise.all([
+            const [expRes, payRes, borRes, assetRes, prRes, profRes, notesRes] = await Promise.all([
               supabase.from('expenses').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('payables').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('borrowers').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('assets').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('peer_receivables').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
               supabase.from('profiles').select('privacy_pin').eq('id', user.id).maybeSingle(),
+              supabase.from('notes').select('*').eq('user_id', user.id).order('is_pinned', { ascending: false }).order('updated_at', { ascending: false }),
             ]);
 
             if (!profRes.error && profRes.data?.privacy_pin) {
@@ -416,10 +474,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
             if (!borRes.error && borRes.data && borRes.data.length > 0) {
               const borrowerIds = borRes.data.map((b: any) => b.id);
-              const [advRes, repRes, docRes] = await Promise.all([
+              const [advRes, repRes, docRes, auditRes] = await Promise.all([
                 supabase.from('loan_advances').select('*').in('borrower_id', borrowerIds).order('created_at', { ascending: false }),
                 supabase.from('loan_repayments').select('*').in('borrower_id', borrowerIds).order('created_at', { ascending: false }),
                 supabase.from('loan_documents').select('*').in('borrower_id', borrowerIds).order('created_at', { ascending: false }),
+                supabase.from('borrower_merge_audit').select('*').order('created_at', { ascending: false }),
               ]);
               const advMap = new Map<string, LoanAdvance[]>();
               (advRes.data || []).forEach((a: any) => {
@@ -432,9 +491,28 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
                   issueAmount: parseFloat(a.issue_amount) || 0,
                   outstandingTotal: parseFloat(a.outstanding_total) || 0,
                   total: parseFloat(a.total) || 0,
+                  originBorrowerId: a.origin_borrower_id || undefined,
                 });
                 advMap.set(a.borrower_id, list);
               });
+              if (!auditRes.error && auditRes.data) {
+                const mappedAudit: MergeAuditEntry[] = auditRes.data.map((au: any) => ({
+                  id: au.id,
+                  action: au.action,
+                  primaryBorrowerId: au.primary_borrower_id,
+                  primaryName: au.primary_name,
+                  secondaryBorrowerId: au.secondary_borrower_id,
+                  secondaryName: au.secondary_name,
+                  advanceCodes: au.advance_codes || [],
+                  amountMoved: parseFloat(au.amount_moved) || 0,
+                  beforeBalance: parseFloat(au.before_balance) || 0,
+                  afterBalance: parseFloat(au.after_balance) || 0,
+                  isActiveMerge: !!au.is_active_merge,
+                  createdAt: au.created_at,
+                }));
+                setMergeAuditLogs(mappedAudit);
+                localStorage.setItem(`${userKeyPrefix}merge_audit`, JSON.stringify(mappedAudit));
+              }
               const repMap = new Map<string, LoanRepayment[]>();
               (repRes.data || []).forEach((r: any) => {
                 const list = repMap.get(r.borrower_id) || [];
@@ -509,6 +587,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
                 advances: advMap.get(d.id) || [],
                 repayments: repMap.get(d.id) || [],
                 documents: docMap.get(d.id) || [],
+                mergedIntoBorrowerId: d.merged_into_borrower_id || undefined,
+                mergedAt: d.merged_at || undefined,
               }));
               setBorrowers(mappedBorrowers);
               localStorage.setItem(`${userKeyPrefix}borrowers`, JSON.stringify(mappedBorrowers));
@@ -546,6 +626,26 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
               }));
               setPeerReceivables(mappedPr);
               localStorage.setItem(`${userKeyPrefix}peer_receivables`, JSON.stringify(mappedPr));
+            }
+
+            if (!notesRes.error && notesRes.data) {
+              const mappedNotes: NoteItem[] = notesRes.data.map((d: any) => ({
+                id: d.id,
+                title: d.title,
+                content: d.content ?? '',
+                category: d.category ?? 'general',
+                isPinned: Boolean(d.is_pinned),
+                isAlertOn: Boolean(d.is_alert_on),
+                isArchived: Boolean(d.is_archived),
+                dueDate: d.due_date || undefined,
+                linkedEntityType: d.linked_entity_type || undefined,
+                linkedEntityId: d.linked_entity_id || undefined,
+                linkedEntityLabel: d.linked_entity_label || undefined,
+                createdAt: d.created_at,
+                updatedAt: d.updated_at,
+              }));
+              setNotes(mappedNotes);
+              localStorage.setItem(`${userKeyPrefix}notes`, JSON.stringify(mappedNotes));
             }
           } catch {}
 
@@ -633,6 +733,20 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           setPrivacyPinState('');
         }
 
+        // Auto-refresh seeded demo dates when local calendar day changes (Demo Mode only)
+        const nowLocal = new Date();
+        const todayIso = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+        try {
+          const lastSeedDate = localStorage.getItem('wt_demo_seed_date');
+          if (lastSeedDate && lastSeedDate !== todayIso) {
+            localStorage.removeItem('wt_demo_payables');
+            localStorage.removeItem('wt_demo_borrowers');
+            localStorage.removeItem('wt_demo_peer_receivables');
+            localStorage.removeItem('wt_demo_notifications');
+          }
+          localStorage.setItem('wt_demo_seed_date', todayIso);
+        } catch {}
+
         const loadDemo = <T,>(keySuffix: string, setter: (val: T) => void, fallback: T) => {
           try {
             const raw = localStorage.getItem(`wt_demo_${keySuffix}`);
@@ -650,6 +764,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         loadDemo<AssetHolding[]>('assets', setAssets, INITIAL_ASSETS);
         loadDemo<PeerReceivableItem[]>('peer_receivables', setPeerReceivables, INITIAL_PEER_RECEIVABLES);
         loadDemo<NotificationItem[]>('notifications', setNotifications, INITIAL_NOTIFICATIONS);
+        loadDemo<NoteItem[]>('notes', setNotes, INITIAL_NOTES);
+        loadDemo<MergeAuditEntry[]>('merge_audit', setMergeAuditLogs, []);
         setUserProfile(INITIAL_USER);
         return;
       }
@@ -676,6 +792,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       loadLocal<AssetHolding[]>('wt_assets', setAssets, []);
       loadLocal<PeerReceivableItem[]>('wt_peer_receivables', setPeerReceivables, []);
       loadLocal<NotificationItem[]>('wt_notifications', setNotifications, []);
+      loadLocal<NoteItem[]>('wt_notes', setNotes, []);
     };
 
     initUserData().finally(() => setIsHydrating(false));
@@ -1271,10 +1388,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const recordLoanRepayment = (borrowerId: string, amount: number, method: string = 'UPI') => {
+  const recordLoanRepayment = (
+    borrowerId: string,
+    amount: number,
+    method: string = 'UPI',
+    options?: { mode?: 'all' | 'oldest' | 'partial'; totalCombinedDue?: number }
+  ) => {
     let borrowerName = 'Borrower';
     let createdRep: LoanRepayment | null = null;
     let borrowerPatch: Record<string, any> | null = null;
+    const mode = options?.mode || 'all';
 
     setBorrowers((prev) => {
       const updated = prev.map((b) => {
@@ -1286,6 +1409,38 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           const nextStatus = percent >= 100 ? ('paid' as const) : b.status;
           const nextStatusLabel = percent >= 100 ? 'Fully Settled' : b.statusLabel;
           const nextLifetime = (b.lifetimeCollected || 0) + amount;
+          const isBullet =
+            b.repaymentMode === 'interest_only_bullet' ||
+            (b.contractType || '').toLowerCase().includes('interest-only') ||
+            (b.payoutFrequency || '').toLowerCase().includes('interest-only');
+          const monthlyInt = Math.round(b.principalAmount * (b.interestRate / 100));
+          const updatedNextDueAmount =
+            isBullet && newOutstanding > 0
+              ? newOutstanding <= b.principalAmount + monthlyInt
+                ? newOutstanding
+                : monthlyInt
+              : b.nextDueAmount;
+
+          const prevOverdueAmt = b.overdueAmount || 0;
+          const prevOverdueCount = b.overdueCount || 0;
+          let nextOverdueAmount = 0;
+          let nextOverdueCount = 0;
+          let nextCarryForward = 0;
+
+          if (mode === 'oldest') {
+            nextOverdueAmount = Math.max(0, prevOverdueAmt - amount);
+            nextOverdueCount = Math.max(0, prevOverdueCount - 1);
+            nextCarryForward = b.carryForwardAmount || 0;
+          } else if (mode === 'partial') {
+            const combinedBase = options?.totalCombinedDue ?? (prevOverdueAmt + b.nextDueAmount + (b.carryForwardAmount || 0));
+            const remaining = combinedBase - amount; // + = carried forward to next due, - = extra credit deducted from next due
+            nextOverdueAmount = 0;
+            nextOverdueCount = 0;
+            nextCarryForward =
+              remaining >= 0
+                ? Math.min(newOutstanding, remaining)
+                : -Math.min(newOutstanding, Math.abs(remaining));
+          }
 
           createdRep = {
             id: newUuid(),
@@ -1316,6 +1471,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             status: nextStatus,
             statusLabel: nextStatusLabel,
             lifetimeCollected: nextLifetime,
+            nextDueAmount: updatedNextDueAmount,
+            overdueAmount: nextOverdueAmount,
+            overdueCount: nextOverdueCount,
+            carryForwardAmount: nextCarryForward,
             repayments: [createdRep, ...(b.repayments || [])],
           };
         }
@@ -1406,6 +1565,309 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           })
           .then(() => {});
         supabase.from('borrowers').update(borrowerPatch).eq('id', borrowerId).then(() => {});
+      } catch {}
+    }
+  };
+
+  const addAdvanceToBorrower: FinanceContextType['addAdvanceToBorrower'] = (borrowerId, loanInput) => {
+    const target = allBorrowers.find((b) => b.id === borrowerId);
+    if (!target) return;
+    const existingCount = (target.advances || []).length;
+    const advCode = `ADV-${target.badgeNumber || 1}${String(existingCount + 1).padStart(2, '0')}`;
+    const todayStr = new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    addLoanAdvance(borrowerId, {
+      advanceId: advCode,
+      agent: `Disbursed via ${loanInput.paymentMode}`,
+      issueDate: todayStr,
+      issueAmount: loanInput.principalAmount,
+      outstandingTotal: loanInput.totalReceivable,
+      total: loanInput.totalReceivable,
+      tenureMonths: loanInput.tenureMonths,
+    });
+    addExpense({
+      title: `${target.name} (Additional Loan ${advCode})`,
+      subtitle: `${loanInput.contractType || 'Promissory Loan'} • Disbursed via ${loanInput.paymentMode}`,
+      category: 'Capital Deployment',
+      paidWith: loanInput.paymentMode || 'Bank Wire',
+      amount: loanInput.principalAmount,
+      dateTime: 'Today, Just now',
+      dateKey: new Date().toISOString().slice(0, 10),
+      dateGroup: 'Today',
+    });
+  };
+
+  const mergeBorrowers = (primaryId: string, secondaryId: string) => {
+    if (primaryId === secondaryId) return;
+    const primary = allBorrowers.find((b) => b.id === primaryId);
+    const secondary = allBorrowers.find((b) => b.id === secondaryId && !b.mergedIntoBorrowerId);
+    if (!primary || !secondary) return;
+
+    const nowIso = new Date().toISOString();
+    const beforeBal = primary.outstandingBalance ?? Math.max(0, primary.totalReceivable - primary.receivedAmount);
+
+    const primaryExistingAdvs: LoanAdvance[] =
+      primary.advances && primary.advances.length > 0
+        ? primary.advances
+        : [
+            {
+              id: newUuid(),
+              advanceId: primary.borrowerId ? `ADV-${primary.borrowerId}` : `ADV-${primary.badgeNumber || 1}01`,
+              agent: primary.paymentMode || 'Direct Transfer',
+              issueDate: primary.dateGiven || 'Today',
+              issueAmount: primary.principalAmount,
+              outstandingTotal: Math.max(0, primary.totalReceivable - primary.receivedAmount),
+              total: primary.totalReceivable,
+              tenureMonths: primary.tenureMonths,
+              repayments: primary.repayments,
+            },
+          ];
+
+    const secondarySourceAdvs: LoanAdvance[] =
+      secondary.advances && secondary.advances.length > 0
+        ? secondary.advances
+        : [
+            {
+              id: newUuid(),
+              advanceId: secondary.borrowerId ? `ADV-${secondary.borrowerId}` : `ADV-${secondary.badgeNumber || 2}01`,
+              agent: secondary.paymentMode || 'Direct Transfer',
+              issueDate: secondary.dateGiven || 'Today',
+              issueAmount: secondary.principalAmount,
+              outstandingTotal: Math.max(0, secondary.totalReceivable - secondary.receivedAmount),
+              total: secondary.totalReceivable,
+              tenureMonths: secondary.tenureMonths,
+              repayments: secondary.repayments,
+            },
+          ];
+
+    const taggedSecondaryAdvs: LoanAdvance[] = secondarySourceAdvs.map((a) => ({
+      ...a,
+      originBorrowerId: secondary.id,
+      originBorrowerName: secondary.name,
+      mergedAt: nowIso,
+    }));
+
+    const amountMoved = taggedSecondaryAdvs.reduce((s, a) => s + a.outstandingTotal, 0);
+    const nextPrincipal = primary.principalAmount + secondary.principalAmount;
+    const nextReceivable = primary.totalReceivable + secondary.totalReceivable;
+    const nextReceived = primary.receivedAmount + secondary.receivedAmount;
+    const nextOutstanding = Math.max(0, nextReceivable - nextReceived);
+    const nextSanctioned = (primary.totalSanctioned || primary.principalAmount) + (secondary.totalSanctioned || secondary.principalAmount);
+    const nextProgress = nextReceivable > 0 ? Math.min(100, Math.round((nextReceived / nextReceivable) * 100)) : 0;
+
+    setBorrowers((prev) => {
+      const updated = prev.map((b) => {
+        if (b.id === primaryId) {
+          return {
+            ...b,
+            advances: [...primaryExistingAdvs, ...taggedSecondaryAdvs],
+            repayments: [...(b.repayments || []), ...(secondary.repayments || [])],
+            documents: [...(b.documents || []), ...(secondary.documents || [])],
+            principalAmount: nextPrincipal,
+            totalSanctioned: nextSanctioned,
+            totalReceivable: nextReceivable,
+            receivedAmount: nextReceived,
+            outstandingBalance: nextOutstanding,
+            progressPercent: nextProgress,
+            status: (nextOutstanding === 0 ? 'paid' : b.status === 'paid' ? 'active' : b.status) as BorrowerLoan['status'],
+            statusLabel: nextOutstanding === 0 ? 'Paid Off' : b.statusLabel,
+          };
+        }
+        if (b.id === secondaryId) {
+          return {
+            ...b,
+            mergedIntoBorrowerId: primaryId,
+            mergedAt: nowIso,
+          };
+        }
+        return b;
+      });
+      saveLocal('wt_borrowers', updated);
+      return updated;
+    });
+
+    const auditEntry: MergeAuditEntry = {
+      id: newUuid(),
+      action: 'MERGE',
+      primaryBorrowerId: primary.id,
+      primaryName: primary.name,
+      secondaryBorrowerId: secondary.id,
+      secondaryName: secondary.name,
+      advanceCodes: taggedSecondaryAdvs.map((a) => a.advanceId),
+      amountMoved,
+      beforeBalance: beforeBal,
+      afterBalance: nextOutstanding,
+      isActiveMerge: true,
+      createdAt: nowIso,
+    };
+
+    setMergeAuditLogs((prev) => {
+      const next = [auditEntry, ...prev];
+      saveLocal('wt_merge_audit', next);
+      return next;
+    });
+
+    if (authUserIdRef.current && isUuid(primaryId) && isUuid(secondaryId)) {
+      try {
+        const supabase = createClient();
+        supabase
+          .from('borrowers')
+          .update({ merged_into_borrower_id: primaryId, merged_at: nowIso })
+          .eq('id', secondaryId)
+          .then(() => {});
+        supabase
+          .from('borrowers')
+          .update({
+            principal_amount: nextPrincipal,
+            total_sanctioned: nextSanctioned,
+            total_receivable: nextReceivable,
+            received_amount: nextReceived,
+            outstanding_balance: nextOutstanding,
+            progress_percent: nextProgress,
+          })
+          .eq('id', primaryId)
+          .then(() => {});
+        supabase
+          .from('borrower_merge_audit')
+          .insert({
+            id: auditEntry.id,
+            action: 'MERGE',
+            primary_borrower_id: primary.id,
+            primary_name: primary.name,
+            secondary_borrower_id: secondary.id,
+            secondary_name: secondary.name,
+            advance_codes: auditEntry.advanceCodes,
+            amount_moved: auditEntry.amountMoved,
+            before_balance: auditEntry.beforeBalance,
+            after_balance: auditEntry.afterBalance,
+            is_active_merge: true,
+          })
+          .then(() => {});
+      } catch {}
+    }
+  };
+
+  const unmergeBorrower = (primaryId: string, secondaryId: string) => {
+    const primary = allBorrowers.find((b) => b.id === primaryId);
+    const secondary = allBorrowers.find((b) => b.id === secondaryId);
+    if (!primary || !secondary) return;
+
+    const nowIso = new Date().toISOString();
+    const beforeBal = primary.outstandingBalance ?? Math.max(0, primary.totalReceivable - primary.receivedAmount);
+    const movedAdvs = (primary.advances || []).filter((a) => a.originBorrowerId === secondaryId);
+    const remainingPrimaryAdvs = (primary.advances || []).filter((a) => a.originBorrowerId !== secondaryId);
+
+    const movedPrincipal = movedAdvs.reduce((s, a) => s + a.issueAmount, 0) || secondary.principalAmount;
+    const movedReceivable = movedAdvs.reduce((s, a) => s + a.total, 0) || secondary.totalReceivable;
+    const movedOutstanding = movedAdvs.reduce((s, a) => s + a.outstandingTotal, 0);
+    const movedReceived = Math.max(0, movedReceivable - movedOutstanding);
+
+    const nextPrimaryPrincipal = Math.max(0, primary.principalAmount - movedPrincipal);
+    const nextPrimaryReceivable = Math.max(0, primary.totalReceivable - movedReceivable);
+    const nextPrimaryReceived = Math.max(0, primary.receivedAmount - movedReceived);
+    const nextPrimaryOutstanding = Math.max(0, nextPrimaryReceivable - nextPrimaryReceived);
+    const nextPrimaryProgress =
+      nextPrimaryReceivable > 0 ? Math.min(100, Math.round((nextPrimaryReceived / nextPrimaryReceivable) * 100)) : 0;
+
+    setBorrowers((prev) => {
+      const updated = prev.map((b) => {
+        if (b.id === primaryId) {
+          return {
+            ...b,
+            advances: remainingPrimaryAdvs,
+            repayments: (b.repayments || []).filter((r) => r.borrowerId !== secondaryId),
+            documents: (b.documents || []).filter((d) => d.borrowerId !== secondaryId),
+            principalAmount: nextPrimaryPrincipal,
+            totalSanctioned: Math.max(0, (b.totalSanctioned || b.principalAmount) - movedPrincipal),
+            totalReceivable: nextPrimaryReceivable,
+            receivedAmount: nextPrimaryReceived,
+            outstandingBalance: nextPrimaryOutstanding,
+            progressPercent: nextPrimaryProgress,
+          };
+        }
+        if (b.id === secondaryId) {
+          return {
+            ...b,
+            mergedIntoBorrowerId: undefined,
+            mergedAt: undefined,
+            advances: movedAdvs.map(({ originBorrowerId, originBorrowerName, mergedAt, ...clean }) => clean),
+          };
+        }
+        return b;
+      });
+      saveLocal('wt_borrowers', updated);
+      return updated;
+    });
+
+    const auditEntry: MergeAuditEntry = {
+      id: newUuid(),
+      action: 'UNMERGE',
+      primaryBorrowerId: primary.id,
+      primaryName: primary.name,
+      secondaryBorrowerId: secondary.id,
+      secondaryName: secondary.name,
+      advanceCodes: movedAdvs.map((a) => a.advanceId),
+      amountMoved: movedOutstanding,
+      beforeBalance: beforeBal,
+      afterBalance: nextPrimaryOutstanding,
+      isActiveMerge: false,
+      createdAt: nowIso,
+    };
+
+    setMergeAuditLogs((prev) => {
+      const next = [
+        auditEntry,
+        ...prev.map((log) =>
+          log.action === 'MERGE' && log.primaryBorrowerId === primaryId && log.secondaryBorrowerId === secondaryId
+            ? { ...log, isActiveMerge: false }
+            : log
+        ),
+      ];
+      saveLocal('wt_merge_audit', next);
+      return next;
+    });
+
+    if (authUserIdRef.current && isUuid(primaryId) && isUuid(secondaryId)) {
+      try {
+        const supabase = createClient();
+        supabase
+          .from('borrowers')
+          .update({ merged_into_borrower_id: null, merged_at: null })
+          .eq('id', secondaryId)
+          .then(() => {});
+        supabase
+          .from('borrowers')
+          .update({
+            principal_amount: nextPrimaryPrincipal,
+            total_receivable: nextPrimaryReceivable,
+            received_amount: nextPrimaryReceived,
+            outstanding_balance: nextPrimaryOutstanding,
+            progress_percent: nextPrimaryProgress,
+          })
+          .eq('id', primaryId)
+          .then(() => {});
+        supabase
+          .from('borrower_merge_audit')
+          .update({ is_active_merge: false })
+          .eq('primary_borrower_id', primaryId)
+          .eq('secondary_borrower_id', secondaryId)
+          .eq('action', 'MERGE')
+          .then(() => {});
+        supabase
+          .from('borrower_merge_audit')
+          .insert({
+            id: auditEntry.id,
+            action: 'UNMERGE',
+            primary_borrower_id: primary.id,
+            primary_name: primary.name,
+            secondary_borrower_id: secondary.id,
+            secondary_name: secondary.name,
+            advance_codes: auditEntry.advanceCodes,
+            amount_moved: auditEntry.amountMoved,
+            before_balance: auditEntry.beforeBalance,
+            after_balance: auditEntry.afterBalance,
+            is_active_merge: false,
+          })
+          .then(() => {});
       } catch {}
     }
   };
@@ -1753,6 +2215,149 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const settlePeerReceivables = (
+    ids: string[],
+    options?: { mode?: 'all' | 'oldest' | 'partial'; paidAmount?: number; method?: string }
+  ) => {
+    if (!ids.length) return;
+    const mode = options?.mode || 'all';
+    if (mode === 'oldest') {
+      markReceivableReceived(ids[0]);
+      return;
+    }
+
+    let friendName = 'Friend';
+    let settledAmt = 0;
+    let carryForwardAmt = 0;
+    const supabaseUpdates: Array<{ id: string; patch: Record<string, any> }> = [];
+    let newCarryRow: PeerReceivableItem | null = null;
+
+    setPeerReceivables((prev) => {
+      const targetItems = prev.filter((r) => ids.includes(r.id) && r.status === 'pending');
+      if (targetItems.length === 0) return prev;
+      friendName = targetItems[0].friendName;
+      const totalDue = targetItems.reduce((s, r) => s + r.amount, 0);
+
+      if (mode === 'all' || !options?.paidAmount || options.paidAmount >= totalDue) {
+        settledAmt = totalDue;
+        const updated = prev.map((r) => {
+          if (ids.includes(r.id) && r.status === 'pending') {
+            supabaseUpdates.push({ id: r.id, patch: { status: 'received', settled_date: 'Today' } });
+            return { ...r, status: 'received' as const, settledDate: 'Today' };
+          }
+          return r;
+        });
+        saveLocal('wt_peer_receivables', updated);
+        return updated;
+      }
+
+      // Partial payment with carry-forward of remaining unpaid balance to next due
+      const paid = Math.max(1, Math.min(totalDue, Math.round(options.paidAmount)));
+      settledAmt = paid;
+      carryForwardAmt = totalDue - paid;
+
+      let remainingToApply = paid;
+      const settledIds = new Set<string>();
+      let carryTargetId: string | null = null;
+
+      for (const item of targetItems) {
+        if (remainingToApply >= item.amount) {
+          remainingToApply -= item.amount;
+          settledIds.add(item.id);
+        } else if (remainingToApply > 0) {
+          // Partially covered item: settle paid portion on this item, carry remainder forward
+          settledIds.add(item.id);
+          remainingToApply = 0;
+        } else if (!carryTargetId) {
+          carryTargetId = item.id;
+        }
+      }
+
+      const nowLocal = new Date();
+      const todayIso = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+
+      let updated = prev.map((r) => {
+        if (settledIds.has(r.id)) {
+          supabaseUpdates.push({ id: r.id, patch: { status: 'received', settled_date: 'Today' } });
+          return { ...r, status: 'received' as const, settledDate: 'Today' };
+        }
+        return r;
+      });
+
+      if (carryTargetId) {
+        // Add remaining unpaid amount to the next pending due for this friend
+        const otherUnsettledTotal = targetItems
+          .filter((it) => !settledIds.has(it.id) && it.id !== carryTargetId)
+          .reduce((s, it) => s + it.amount, 0);
+        const nextAmount = Math.max(0, carryForwardAmt - otherUnsettledTotal);
+        updated = updated.map((r) => {
+          if (r.id === carryTargetId) {
+            const nextNote = r.note
+              ? `${r.note} (incl. carry-forward)`
+              : 'Includes carry-forward balance';
+            supabaseUpdates.push({ id: r.id, patch: { amount: nextAmount, note: nextNote } });
+            return { ...r, amount: nextAmount, note: nextNote };
+          }
+          return r;
+        });
+      } else if (carryForwardAmt > 0) {
+        newCarryRow = {
+          id: newUuid(),
+          friendName,
+          amount: carryForwardAmt,
+          dateGiven: 'Next Due',
+          dateKey: todayIso,
+          paymentMethod: options?.method || targetItems[0].paymentMethod || 'UPI',
+          note: 'Remaining balance carried forward from partial payment',
+          status: 'pending',
+        };
+        updated = [newCarryRow, ...updated];
+      }
+
+      saveLocal('wt_peer_receivables', updated);
+      return updated;
+    });
+
+    if (authUserIdRef.current) {
+      try {
+        const supabase = createClient();
+        for (const u of supabaseUpdates) {
+          if (isUuid(u.id)) {
+            supabase.from('peer_receivables').update(u.patch).eq('id', u.id).then(() => {});
+          }
+        }
+        if (newCarryRow && authUserIdRef.current) {
+          const cr = newCarryRow as PeerReceivableItem;
+          supabase
+            .from('peer_receivables')
+            .insert({
+              id: cr.id,
+              user_id: authUserIdRef.current,
+              friend_name: cr.friendName,
+              amount: cr.amount,
+              date_given: cr.dateGiven,
+              date_key: cr.dateKey,
+              payment_method: cr.paymentMethod,
+              note: cr.note || null,
+              status: 'pending',
+            })
+            .then(() => {});
+        }
+      } catch {}
+    }
+
+    addNotification({
+      title: `Peer Advance ${carryForwardAmt > 0 ? 'Partially ' : ''}Collected: ${friendName}`,
+      description:
+        carryForwardAmt > 0
+          ? `Collected ₹${settledAmt.toLocaleString('en-IN')}. Remaining ₹${carryForwardAmt.toLocaleString('en-IN')} carried forward to next due.`
+          : `Collected ₹${settledAmt.toLocaleString('en-IN')} combined return into cash balance.`,
+      type: 'loan_payment',
+      severity: 'info',
+      actionTab: 'overview',
+    });
+  };
+
   // ---------------------------------------------------------------------------
   // Notifications (local + Supabase DB sync when signed in)
   // ---------------------------------------------------------------------------
@@ -2040,6 +2645,100 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // ---------------------------------------------------------------------------
   // Global Reset & Testing
   // ---------------------------------------------------------------------------
+  const addNote = async (input: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const optimistic: NoteItem = { ...input, id, createdAt: now, updatedAt: now };
+
+    setNotes((prev) => {
+      const next = [optimistic, ...prev];
+      saveLocal('wt_notes', next);
+      return next;
+    });
+
+    if (isDemoSessionState || !authUserIdRef.current) return;
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('notes')
+        .insert({
+          id,
+          user_id: authUserIdRef.current,
+          title: input.title,
+          content: input.content,
+          category: input.category,
+          is_pinned: input.isPinned,
+          is_alert_on: input.isAlertOn,
+          is_archived: input.isArchived,
+          due_date: input.dueDate ?? null,
+          linked_entity_type: input.linkedEntityType ?? null,
+          linked_entity_id: input.linkedEntityId ?? null,
+          linked_entity_label: input.linkedEntityLabel ?? null,
+        })
+        .select()
+        .single();
+      if (!error && data) {
+        setNotes((prev) => {
+          const next = prev.map((n) =>
+            n.id === id
+              ? {
+                  ...n,
+                  createdAt: data.created_at,
+                  updatedAt: data.updated_at,
+                }
+              : n
+          );
+          saveLocal('wt_notes', next);
+          return next;
+        });
+      }
+    } catch {}
+  };
+
+  const updateNote = async (id: string, updates: Partial<NoteItem>) => {
+    const now = new Date().toISOString();
+    setNotes((prev) => {
+      const next = prev.map((n) => (n.id === id ? { ...n, ...updates, updatedAt: now } : n));
+      saveLocal('wt_notes', next);
+      return next;
+    });
+
+    if (isDemoSessionState || !authUserIdRef.current) return;
+    try {
+      const supabase = createClient();
+      await supabase
+        .from('notes')
+        .update({
+          ...(updates.title !== undefined && { title: updates.title }),
+          ...(updates.content !== undefined && { content: updates.content }),
+          ...(updates.category !== undefined && { category: updates.category }),
+          ...(updates.isPinned !== undefined && { is_pinned: updates.isPinned }),
+          ...(updates.isAlertOn !== undefined && { is_alert_on: updates.isAlertOn }),
+          ...(updates.isArchived !== undefined && { is_archived: updates.isArchived }),
+          ...(updates.dueDate !== undefined && { due_date: updates.dueDate || null }),
+          ...(updates.linkedEntityType !== undefined && { linked_entity_type: updates.linkedEntityType || null }),
+          ...(updates.linkedEntityId !== undefined && { linked_entity_id: updates.linkedEntityId || null }),
+          ...(updates.linkedEntityLabel !== undefined && { linked_entity_label: updates.linkedEntityLabel || null }),
+          updated_at: now,
+        })
+        .eq('id', id);
+    } catch {}
+  };
+
+  const deleteNote = async (id: string) => {
+    setNotes((prev) => {
+      const next = prev.filter((n) => n.id !== id);
+      saveLocal('wt_notes', next);
+      return next;
+    });
+
+    if (isDemoSessionState || !authUserIdRef.current) return;
+    try {
+      const supabase = createClient();
+      await supabase.from('notes').delete().eq('id', id);
+    } catch {}
+  };
+
   const clearAllData = () => {
     setExpenses([]);
     setPayables([]);
@@ -2047,12 +2746,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setAssets([]);
     setPeerReceivables([]);
     setNotifications([]);
+    setNotes([]);
     localStorage.removeItem('wt_expenses');
     localStorage.removeItem('wt_payables');
     localStorage.removeItem('wt_borrowers');
     localStorage.removeItem('wt_assets');
     localStorage.removeItem('wt_peer_receivables');
     localStorage.removeItem('wt_notifications');
+    localStorage.removeItem('wt_notes');
   };
 
   useEffect(() => {
@@ -2099,9 +2800,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         payables,
         loans,
         borrowers,
+        allBorrowers,
+        mergeAuditLogs,
         assets,
         peerReceivables,
         notifications,
+        notes,
         userProfile,
         unreadNotificationsCount,
         isDemoSession: isDemoSessionState,
@@ -2170,6 +2874,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         addBorrower,
         recordLoanRepayment,
         addLoanAdvance,
+        addAdvanceToBorrower,
+        mergeBorrowers,
+        unmergeBorrower,
         addLoanDocument,
         updateBorrowerProfile,
         toggleBorrowerPaid,
@@ -2182,10 +2889,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         addPeerReceivable,
         updatePeerReceivable,
         markReceivableReceived,
+        settlePeerReceivables,
 
         markNotificationRead,
         markAllNotificationsRead,
         dismissNotification,
+
+        addNote,
+        updateNote,
+        deleteNote,
+        notesPreFilter,
+        setNotesPreFilter,
+        openNotesForEntity,
 
         computeDayLedger,
 

@@ -32,11 +32,11 @@ interface VersionRelease {
 const RELEASES: VersionRelease[] = [
   {
     version: 'v2.4.1',
-    tag: 'Latest — Universal In-Place Edit System & Security Refinements',
+    tag: 'Latest: Universal In-Place Edit System & Security Refinements',
     isLatest: true,
     publishedDate: 'Nov 24, 2026',
     readTime: '3 minute read',
-    title: 'Release Notes: Version 2.4.1 — Universal Entry Edit System & Security Refinements',
+    title: 'Release Notes: Version 2.4.1 - Universal Entry Edit System & Security Refinements',
     summary:
       'Version 2.4.1 is a major capability release introducing universal in-place editing across every single transaction and all ledger categories (Expenses, Payables, Loans, and Assets). Furthermore, this patch fortifies Privacy Mode with generous cursor whitespace around key icons, mandatory account password authorization before configuring or updating custom PINs, and dynamic state-aware button labeling with instant re-authentication.',
     subversionNotes: 'v2.4.1-patch & v2.4.0-rc2 • Verified against Ledger Integrity Spec 2.0',
@@ -147,7 +147,7 @@ const RELEASES: VersionRelease[] = [
     tag: 'Sovereign Core & Ledger Refinements',
     publishedDate: 'Nov 18, 2026',
     readTime: '3 minute read',
-    title: 'Release Notes: Version 2.4.0 — Sovereign Core & Ledger Refinements',
+    title: 'Release Notes: Version 2.4.0 - Sovereign Core & Ledger Refinements',
     summary:
       'Version 2.4.0 introduces the comprehensive Sovereign Core engine update for PERSONAL Tracker. This release standardizes Indian Rupee (₹) baseline calculations across all vaults, delivers a zero-latency toggle between compact Table and immersive Card views for personal lending, embeds granular Day-by-Day ledger verification, and bolsters device-level cryptographic authentication.',
     subversionNotes: 'v2.4.0-rc2 & v2.3.9 • Verified against Ledger Integrity Spec 1.9',
@@ -242,7 +242,7 @@ const RELEASES: VersionRelease[] = [
     tag: 'Maintenance & Mobile Viewport Patch',
     publishedDate: 'Oct 30, 2026',
     readTime: '2 minute read',
-    title: 'Release Notes: Version 2.3.2 — Mobile Viewport & Formatting Patch',
+    title: 'Release Notes: Version 2.3.2 - Mobile Viewport & Formatting Patch',
     summary:
       'Version 2.3.2 resolved edge-case viewport rendering glitches on mobile devices, optimized table column widths to prevent button wrapping, and enhanced touch targets across executive cards.',
     subversionNotes: 'v2.3.2-patch • Maintenance Release',
@@ -279,7 +279,7 @@ const RELEASES: VersionRelease[] = [
     tag: 'Multi-Currency & CSV/PDF Folio Export Engine',
     publishedDate: 'Oct 14, 2026',
     readTime: '4 minute read',
-    title: 'Release Notes: Version 2.3.0 — Multi-Currency & Export Engine',
+    title: 'Release Notes: Version 2.3.0 - Multi-Currency & Export Engine',
     summary:
       'Version 2.3.0 introduced sovereign PDF Folio report generation with printable executive styling, CSV and Excel two-way export/import with schema validation, and real-time ledger synchronization across devices.',
     subversionNotes: 'v2.3.0 • Major Feature Release',
@@ -316,7 +316,7 @@ const RELEASES: VersionRelease[] = [
     tag: 'Biometric Auth, Privacy Mode & Passkey Infrastructure',
     publishedDate: 'Sep 22, 2026',
     readTime: '3 minute read',
-    title: 'Release Notes: Version 2.2.0 — Privacy Mode & Passkey Architecture',
+    title: 'Release Notes: Version 2.2.0 - Privacy Mode & Passkey Architecture',
     summary:
       'Version 2.2.0 delivered Privacy Mode with sovereign obfuscation masks (••••••), preventing shoulder-surfing in public environments, alongside WebAuthn hardware key support.',
     subversionNotes: 'v2.2.0 • Security Milestone',
@@ -353,7 +353,7 @@ const RELEASES: VersionRelease[] = [
     tag: 'Major: Sovereign Engine Architecture Launch',
     publishedDate: 'Aug 01, 2026',
     readTime: '5 minute read',
-    title: 'Release Notes: Version 2.0.0 — Sovereign Engine Architecture Launch',
+    title: 'Release Notes: Version 2.0.0 - Sovereign Engine Architecture Launch',
     summary:
       'The initial sovereign foundation launch: Next.js 16 App Router, Turbopack, Tailwind CSS typography, Supabase Row-Level Security (RLS), and unified ledger tracking for personal expenses, debts, loans, and assets.',
     subversionNotes: 'v2.0.0 • Initial Sovereign Release',
@@ -389,6 +389,9 @@ export function VersionTrackingView() {
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
   const [bookmarked, setBookmarked] = useState<boolean>(false);
   const [feedbackVote, setFeedbackVote] = useState<'yes' | 'no' | null>(null);
+  const [feedbackModalType, setFeedbackModalType] = useState<'feature' | 'issue' | null>(null);
+  const [feedbackMessage, setFeedbackMessage] = useState<string>('');
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState<boolean>(false);
 
   const activeRelease = RELEASES.find((r) => r.version === selectedVersion) || RELEASES[0];
 
@@ -536,7 +539,7 @@ export function VersionTrackingView() {
             >
               {RELEASES.map((rel) => (
                 <option key={rel.version} value={rel.version}>
-                  {rel.version} — {rel.isLatest ? `Latest (${rel.publishedDate})` : rel.publishedDate}
+                  {rel.version} - {rel.isLatest ? `Latest (${rel.publishedDate})` : rel.publishedDate}
                 </option>
               ))}
             </select>
@@ -787,7 +790,7 @@ export function VersionTrackingView() {
                         setSelectedVersion(rel.version);
                         setExpandedArchive(null);
                       }}
-                      className="shrink-0 px-3 py-1.5 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs cursor-pointer"
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs cursor-pointer"
                     >
                       Load {rel.version} →
                     </button>
@@ -799,94 +802,78 @@ export function VersionTrackingView() {
         </div>
       </section>
 
-      {/* 5. User Communication Guide & Talking Points */}
-      <section className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#020b1e] border border-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="/brand-logo.png" alt="PR" className="w-full h-full object-cover" />
-            </div>
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                User Communication Guide &amp; Talking Points
-              </h3>
-              <p className="text-[11.5px] text-slate-500">
-                Official guidance for sharing release updates with family office or client accounts.
-              </p>
-            </div>
-          </div>
-          <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600">
-            Standard Dispatch
-          </span>
-        </div>
-
-        <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-700">
-              Recommended In-App Banner Copy:
-            </span>
-            <button
-              type="button"
-              onClick={handleCopyBanner}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-xs">
-                {copiedBanner ? 'check' : 'content_copy'}
-              </span>
-              <span>{copiedBanner ? 'Copied' : 'Copy Text'}</span>
-            </button>
-          </div>
-          <p className="text-xs italic text-slate-600 leading-relaxed">{bannerCopy}</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs text-slate-600">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
-            <span>Zero workflow interruption; no need to learn new interfaces.</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
-            <span>Backward compatible with custom CSV &amp; PDF ledger exports.</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
-            <span>Immediate enforcement of master credentials on PIN resets.</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
-            <span>Enhanced privacy padding prevents glance-over visibility leaks.</span>
-          </div>
-        </div>
-      </section>
-
       {/* 6. Bottom Feedback Footer */}
       <footer className="pt-2 pb-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-        <div className="flex items-center gap-3">
-          <span>Was this release note helpful?</span>
-          <div className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setFeedbackVote('yes')}
-              className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                feedbackVote === 'yes'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-              }`}
-            >
-              Yes
-            </button>
-            <button
-              type="button"
-              onClick={() => setFeedbackVote('no')}
-              className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                feedbackVote === 'no'
-                  ? 'bg-red-50 text-red-800 border-red-300'
-                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-              }`}
-            >
-              No
-            </button>
-          </div>
+        <div className="flex items-center gap-3 flex-wrap">
+          {feedbackVote === null ? (
+            <>
+              <span>Was this release note helpful?</span>
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFeedbackVote('yes')}
+                  className="px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer bg-white hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 text-slate-700 border-slate-200"
+                >
+                  Yes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedbackVote('no')}
+                  className="px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer bg-white hover:bg-red-50 hover:text-red-800 hover:border-red-300 text-slate-700 border-slate-200"
+                >
+                  No
+                </button>
+              </div>
+            </>
+          ) : feedbackVote === 'yes' ? (
+            <>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                {feedbackSubmitted
+                  ? 'Thanks! Your feature request has been noted.'
+                  : 'Thank you for your feedback! Glad this helped.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedbackMessage('');
+                  setFeedbackModalType('feature');
+                }}
+                className="px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer bg-white hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 text-slate-700 border-slate-200"
+              >
+                Request a Feature
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                {feedbackSubmitted
+                  ? 'Thank you for sharing — we will review this.'
+                  : 'Sorry to hear that.'}
+              </span>
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeedbackMessage('');
+                    setFeedbackModalType('feature');
+                  }}
+                  className="px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer bg-white hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 text-slate-700 border-slate-200"
+                >
+                  Request a Feature
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeedbackMessage('');
+                    setFeedbackModalType('issue');
+                  }}
+                  className="px-3 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer bg-white hover:bg-red-50 hover:text-red-800 hover:border-red-300 text-slate-700 border-slate-200"
+                >
+                  What happened?
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         <button
@@ -897,6 +884,74 @@ export function VersionTrackingView() {
           <span>Next: User Guide →</span>
         </button>
       </footer>
+
+      {/* Feature Request / Issue Feedback Modal */}
+      {feedbackModalType && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
+          onClick={() => setFeedbackModalType(null)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!feedbackMessage.trim()) return;
+              setFeedbackSubmitted(true);
+              setFeedbackModalType(null);
+            }}
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-serif text-lg font-medium text-slate-900">
+                  {feedbackModalType === 'feature' ? 'Request a Feature' : 'What happened?'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {feedbackModalType === 'feature'
+                    ? `Share what would make ${activeRelease.version} even more helpful.`
+                    : `Tell us what went wrong or felt unclear in ${activeRelease.version}.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFeedbackModalType(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <textarea
+              required
+              rows={4}
+              value={feedbackMessage}
+              onChange={(e) => setFeedbackMessage(e.target.value)}
+              placeholder={
+                feedbackModalType === 'feature'
+                  ? 'Describe the feature you would like to see...'
+                  : 'Describe what happened or what was confusing...'
+              }
+              className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#f7d046]"
+            />
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setFeedbackModalType(null)}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 text-xs font-bold cursor-pointer"
+              >
+                Submit Feedback
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

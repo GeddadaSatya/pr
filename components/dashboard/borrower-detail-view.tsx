@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useFinance } from '@/components/context/finance-context';
 import { BorrowerLoan } from './loans-interest-view';
 import { RepaymentsLedgerView } from './repayments-ledger-view';
+import { MergeAuditView } from './merge-audit-view';
 import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 import { EditBorrowerModal } from '@/components/modals/edit-entry-modal';
@@ -27,10 +28,15 @@ interface AdvanceRow {
 
 interface RepaymentItem {
   id: string;
+  advanceId: string;
   date: string;
+  sortTime: number;
   installmentNumber: number;
   amount: number;
-  status: 'Upcoming' | 'Completed';
+  paidAmount?: number;
+  carryForwardAmount?: number;
+  note?: string;
+  status: 'Completed' | 'Partial' | 'Overdue' | 'Upcoming';
 }
 
 interface DocumentItem {
@@ -49,8 +55,15 @@ export function BorrowerDetailView({
   onRecordPayment,
   initialShowLedger = false,
 }: BorrowerDetailViewProps) {
-  const { privacyMode, setActiveTab, recordLoanRepayment, addLoanAdvance, addLoanDocument, borrowers } = useFinance();
+  const { privacyMode, setActiveTab, recordLoanRepayment, addLoanAdvance, addLoanDocument, borrowers, allBorrowers, mergeBorrowers, unmergeBorrower, openModal, notes, addNote, openNotesForEntity } = useFinance();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showMergeAudit, setShowMergeAudit] = useState(false);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+  const [showUnmergeModal, setShowUnmergeModal] = useState(false);
+  const [mergeSearch, setMergeSearch] = useState('');
+  const [selectedMergeId, setSelectedMergeId] = useState<string | null>(null);
+  const [newBorrowerNote, setNewBorrowerNote] = useState('');
+  const [pinBorrowerNote, setPinBorrowerNote] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState('2500');
   const [paymentNote, setPaymentNote] = useState('');
@@ -58,6 +71,7 @@ export function BorrowerDetailView({
   const [uploadDocTitle, setUploadDocTitle] = useState('');
   const [showLedgerView, setShowLedgerView] = useState(initialShowLedger);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedAdvanceFilter, setSelectedAdvanceFilter] = useState<string>('all');
 
   const activeBorrower = borrowers.find((b) => b.id === borrower.id) || borrower;
 
@@ -88,27 +102,169 @@ export function BorrowerDetailView({
     },
   ]);
 
-  // Repayments history tailored dynamically to borrower
-  const [repayments, setRepayments] = useState<RepaymentItem[]>(() => {
-    const list: RepaymentItem[] = [];
-    const tenure = activeBorrower.tenureMonths || 12;
-    const installmentAmt = Math.round(activeBorrower.totalReceivable / tenure);
-    const paidInstallments = Math.min(
-      Math.floor(activeBorrower.receivedAmount / (installmentAmt || 1)),
-      tenure
-    );
-
-    for (let i = 1; i <= Math.min(tenure, 6); i++) {
-      list.push({
-        id: `rep-${activeBorrower.id}-${i}`,
-        date: i === 1 ? (activeBorrower.nextDueDate || 'Upcoming') : `Cycle #${i}`,
-        installmentNumber: i,
-        amount: installmentAmt,
-        status: i <= paidInstallments ? 'Completed' : 'Upcoming',
-      });
+  // Combined active advances (live borrower advances fallback to default row)
+  const displayAdvances: AdvanceRow[] = useMemo(() => {
+    if (activeBorrower.advances && activeBorrower.advances.length > 0) {
+      return activeBorrower.advances;
     }
-    return list;
-  });
+    return advances;
+  }, [activeBorrower.advances, advances]);
+
+  // Dynamic Option 1 Repayments & History (Real Dates + Advance ID, zero "Cycle #")
+  const allRepaymentItems: RepaymentItem[] = useMemo(() => {
+    const addMonthsClamped = (base: Date, delta: number): Date => {
+      const rawM = base.getMonth() + delta;
+      const y = base.getFullYear() + Math.floor(rawM / 12);
+      const m = ((rawM % 12) + 12) % 12;
+      const maxD = new Date(y, m + 1, 0).getDate();
+      return new Date(y, m, Math.min(base.getDate(), maxD));
+    };
+    const fmtDate = (d: Date) =>
+      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const parseDateSafe = (str?: string, fallback?: Date): Date => {
+      if (!str) return fallback || new Date();
+      const lower = str.toLowerCase();
+      if (lower.includes('today')) return new Date();
+      const iso = str.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      const d = new Date(/\d{4}/.test(str) ? str : `${str}, ${new Date().getFullYear()}`);
+      return Number.isNaN(d.getTime()) ? (fallback || new Date()) : d;
+    };
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const items: RepaymentItem[] = [];
+
+    displayAdvances.forEach((adv, advIdx) => {
+      const isPrimary = advIdx === 0;
+      const advId = adv.advanceId || activeBorrower.borrowerId || `ADV-${activeBorrower.badgeNumber || 1}01`;
+
+      if (isPrimary) {
+        const tenure = Math.max(1, activeBorrower.tenureMonths || 10);
+        const totalRec = Math.max(0, activeBorrower.totalReceivable || activeBorrower.principalAmount || adv.total);
+        const collected = Math.max(0, activeBorrower.receivedAmount || 0);
+        const isBullet =
+          activeBorrower.repaymentMode === 'interest_only_bullet' ||
+          (activeBorrower.contractType || '').toLowerCase().includes('interest-only');
+        const monthlyInt = Math.round((activeBorrower.principalAmount || 0) * ((activeBorrower.interestRate || 0) / 100));
+        const baseAmt = isBullet && monthlyInt > 0 ? monthlyInt : Math.round(totalRec / tenure);
+
+        const recordedReps = activeBorrower.repayments || [];
+        const settledOrPartial = recordedReps.filter((r) => r.status === 'Completed' || r.status === 'Partial');
+        const completedCount =
+          settledOrPartial.length > 0
+            ? Math.min(tenure, settledOrPartial.length)
+            : baseAmt > 0
+            ? Math.min(tenure, Math.floor(collected / baseAmt))
+            : 0;
+        const overdueCount = Math.min(
+          Math.max(0, tenure - completedCount),
+          activeBorrower.overdueCount || 0
+        );
+        const baseDueDate = parseDateSafe(activeBorrower.nextDueDate, addMonthsClamped(now, 1));
+        let carryApplied = false;
+
+        for (let idx = 0; idx < tenure; idx++) {
+          const num = idx + 1;
+          const repMatch = recordedReps.find((r) => r.installmentNum === num) || settledOrPartial[idx];
+          const isLast = num === tenure;
+          const instAmt = isLast ? Math.max(0, totalRec - baseAmt * (tenure - 1)) : baseAmt;
+          const due = addMonthsClamped(baseDueDate, idx - completedCount - overdueCount);
+          const dueStr = fmtDate(due);
+
+          if (repMatch?.status === 'Partial') {
+            const paid = repMatch.paidAmount ?? Math.max(0, instAmt - (repMatch.carryForwardAmount || 0));
+            const cf = repMatch.carryForwardAmount ?? Math.max(0, instAmt - paid);
+            const pd = repMatch.paymentDate || dueStr;
+            items.push({
+              id: `rep-${advId}-${num}`,
+              advanceId: advId,
+              date: pd,
+              sortTime: parseDateSafe(pd, due).getTime(),
+              installmentNumber: num,
+              amount: paid,
+              paidAmount: paid,
+              carryForwardAmount: cf,
+              note: `Paid ₹${paid.toLocaleString('en-IN')} • ₹${cf.toLocaleString('en-IN')} carried forward`,
+              status: 'Partial',
+            });
+          } else if (idx < completedCount) {
+            const pd = repMatch?.paymentDate || dueStr;
+            items.push({
+              id: `rep-${advId}-${num}`,
+              advanceId: advId,
+              date: pd,
+              sortTime: parseDateSafe(pd, due).getTime(),
+              installmentNumber: num,
+              amount: repMatch?.amount || instAmt,
+              status: 'Completed',
+            });
+          } else {
+            const isPastDue = due.getTime() < startOfToday || idx < completedCount + overdueCount;
+            if (isPastDue) {
+              items.push({
+                id: `rep-${advId}-${num}`,
+                advanceId: advId,
+                date: dueStr,
+                sortTime: due.getTime(),
+                installmentNumber: num,
+                amount: instAmt,
+                note: 'Overdue installment',
+                status: 'Overdue',
+              });
+            } else {
+              const carryFwd = !carryApplied ? (activeBorrower.carryForwardAmount || 0) : 0;
+              if (carryFwd > 0) carryApplied = true;
+              const targetDate = idx === completedCount + overdueCount && activeBorrower.nextDueDate
+                ? parseDateSafe(activeBorrower.nextDueDate, due)
+                : due;
+              items.push({
+                id: `rep-${advId}-${num}`,
+                advanceId: advId,
+                date: fmtDate(targetDate),
+                sortTime: targetDate.getTime(),
+                installmentNumber: num,
+                amount: instAmt + carryFwd,
+                carryForwardAmount: carryFwd > 0 ? carryFwd : undefined,
+                note: carryFwd > 0 ? `Includes ₹${carryFwd.toLocaleString('en-IN')} carried forward` : undefined,
+                status: 'Upcoming',
+              });
+            }
+          }
+        }
+      } else {
+        // Secondary advances (active or closed historical advances)
+        const secTenure = 8;
+        const secTotal = adv.total || adv.issueAmount || 20000;
+        const secInstAmt = Math.round(secTotal / secTenure);
+        const secCollected = Math.max(0, secTotal - (adv.outstandingTotal || 0));
+        const secPaid = adv.outstandingTotal === 0 ? secTenure : Math.min(secTenure - 1, Math.floor(secCollected / Math.max(1, secInstAmt)));
+        const secAnchor = parseDateSafe(adv.issueDate, addMonthsClamped(now, -secTenure));
+
+        for (let idx = 0; idx < secTenure; idx++) {
+          const num = idx + 1;
+          const instDate = addMonthsClamped(secAnchor, idx + 1);
+          const isPaid = idx < secPaid || adv.outstandingTotal === 0;
+          const status: RepaymentItem['status'] = isPaid
+            ? 'Completed'
+            : instDate.getTime() < startOfToday
+            ? 'Overdue'
+            : 'Upcoming';
+          items.push({
+            id: `rep-${advId}-${num}`,
+            advanceId: advId,
+            date: fmtDate(instDate),
+            sortTime: instDate.getTime(),
+            installmentNumber: num,
+            amount: secInstAmt,
+            status,
+          });
+        }
+      }
+    });
+
+    return items;
+  }, [displayAdvances, activeBorrower]);
 
   // Documents
   const [documents, setDocuments] = useState<DocumentItem[]>([
@@ -193,6 +349,19 @@ export function BorrowerDetailView({
     showToast(`Deleted "${title}"`);
   };
 
+  if (showMergeAudit) {
+    return (
+      <MergeAuditView
+        borrower={activeBorrower}
+        onBackToDossier={() => {
+          setShowMergeAudit(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onBackToLoans={onBack}
+      />
+    );
+  }
+
   if (showLedgerView) {
     return (
       <RepaymentsLedgerView
@@ -260,7 +429,60 @@ export function BorrowerDetailView({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center space-x-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() =>
+              openModal('loan', {
+                loanPrefill: {
+                  borrowerId: activeBorrower.id,
+                  borrowerName: activeBorrower.name,
+                  borrowerPhone: activeBorrower.phone,
+                  lockToExisting: true,
+                },
+              })
+            }
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#0f172a] hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-2xs transition cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[15px] text-[#f7d046]">add_card</span>
+            <span>Give Loan</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMergeSearch('');
+              setSelectedMergeId(null);
+              setShowMergeModal(true);
+            }}
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 transition shadow-2xs cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[15px] text-slate-500">call_merge</span>
+            <span>Merge</span>
+          </button>
+
+          {allBorrowers.some((b) => b.mergedIntoBorrowerId === activeBorrower.id) && (
+            <button
+              type="button"
+              onClick={() => setShowUnmergeModal(true)}
+              className="inline-flex items-center space-x-1.5 px-3 py-1.5 border border-amber-300 rounded-lg text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 transition shadow-2xs cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[15px]">call_split</span>
+              <span>
+                Unmerge ({allBorrowers.filter((b) => b.mergedIntoBorrowerId === activeBorrower.id).length})
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowMergeAudit(true)}
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 transition shadow-2xs cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[15px] text-slate-500">history</span>
+            <span>Audit Trail</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsEditModalOpen(true)}
@@ -287,7 +509,7 @@ export function BorrowerDetailView({
           <button
             type="button"
             onClick={() => setShowPaymentModal(true)}
-            className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 bg-[#e2c04d] hover:bg-[#c9a636] text-[#0f172a] border border-[#d4af37]/30 rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-[0.98]"
+            className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-[0.98]"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -608,7 +830,7 @@ export function BorrowerDetailView({
             <div className="mt-1">
               <AmountDisplay amount={outstandingBalance} privacyMode={privacyMode} size="xl" />
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 truncate">
+            <div className="text-[11px] text-slate-500 mt-1 truncate">
               {privacyMode ? (
                 '•••••• of ••••••'
               ) : (
@@ -619,7 +841,7 @@ export function BorrowerDetailView({
                   <AmountDisplay amount={borrower.totalReceivable} size="xs" />
                 </span>
               )}
-            </p>
+            </div>
           </div>
 
           {/* Metric 3: Repayment Pacing */}
@@ -712,7 +934,7 @@ export function BorrowerDetailView({
                   Distribution Details
                 </h3>
                 <span className="text-[11px] bg-amber-50 text-amber-800 border border-amber-200 font-medium px-2 py-0.5 rounded-full">
-                  Active Advances ({advances.length})
+                  Active Advances ({activeBorrower.advances && activeBorrower.advances.length > 0 ? activeBorrower.advances.length : advances.length})
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
@@ -747,7 +969,7 @@ export function BorrowerDetailView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {advances.map((adv) => (
+              {(activeBorrower.advances && activeBorrower.advances.length > 0 ? activeBorrower.advances : advances).map((adv) => (
                 <tr key={adv.id} className="hover:bg-slate-50/50 transition">
                   <td className="py-3 px-5 font-mono font-medium text-slate-900">{adv.advanceId}</td>
                   <td className="py-3 px-4 text-slate-700">{adv.agent}</td>
@@ -770,19 +992,162 @@ export function BorrowerDetailView({
 
       {/* Payment Ledger & Activities Split Section */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Repayments & History (8 cols) */}
+        {/* Left: Repayments & History (8 cols) — Option 1: Advance Filter Pills + Past 2 + Live & Overdue + Upcoming */}
+        {(() => {
+          const validAdvFilter =
+            selectedAdvanceFilter === 'all' ||
+            displayAdvances.some((a) => a.advanceId === selectedAdvanceFilter)
+              ? selectedAdvanceFilter
+              : 'all';
+          const scopedItems =
+            validAdvFilter === 'all'
+              ? allRepaymentItems
+              : allRepaymentItems.filter((r) => r.advanceId === validAdvFilter);
+
+          const pastTwoPayments = scopedItems
+            .filter((r) => r.status === 'Completed' || r.status === 'Partial')
+            .sort((a, b) => a.sortTime - b.sortTime || a.installmentNumber - b.installmentNumber)
+            .slice(-2);
+
+          const liveDueItems = scopedItems
+            .filter((r) => r.status === 'Overdue')
+            .sort((a, b) => a.sortTime - b.sortTime);
+
+          const upcomingItems = scopedItems
+            .filter((r) => r.status === 'Upcoming')
+            .sort((a, b) => a.sortTime - b.sortTime)
+            .slice(0, validAdvFilter === 'all' ? Math.max(1, displayAdvances.filter((a) => a.outstandingTotal > 0).length) : 1);
+
+          const renderRow = (rep: RepaymentItem) => {
+            const isOverdue = rep.status === 'Overdue';
+            const isPartial = rep.status === 'Partial';
+            const isUpcoming = rep.status === 'Upcoming';
+            return (
+              <div
+                key={rep.id}
+                className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 rounded-xl border transition ${
+                  isOverdue
+                    ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
+                    : isPartial
+                    ? 'bg-amber-50/50 dark:bg-[#d4af37]/10 border-amber-200/80 dark:border-[#d4af37]/30'
+                    : 'border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/50'
+                }`}
+              >
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      isOverdue
+                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
+                        : isPartial
+                        ? 'bg-amber-100 text-amber-800 dark:bg-[#d4af37]/20 dark:text-[#f3d273]'
+                        : isUpcoming
+                        ? 'bg-sky-50 text-sky-600 dark:bg-sky-900/40 dark:text-sky-300'
+                        : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">
+                      {isOverdue ? 'warning' : isPartial ? 'timelapse' : isUpcoming ? 'event_upcoming' : 'event_available'}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-slate-900 dark:text-slate-100 flex items-center flex-wrap gap-1.5">
+                      <span>{rep.date}</span>
+                      <span className="text-slate-400">•</span>
+                      <span>Installment #{rep.installmentNumber}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-[10px] font-semibold border border-slate-200/80 dark:border-slate-700">
+                        {rep.advanceId}
+                      </span>
+                      <span className="text-slate-400">•</span>
+                      <AmountDisplay
+                        amount={rep.amount}
+                        privacyMode={privacyMode}
+                        size="xs"
+                        color={isOverdue ? 'text-rose-700 dark:text-rose-300' : 'text-slate-900 dark:text-slate-100'}
+                      />
+                    </div>
+                    {rep.note && (
+                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        {rep.note}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 ml-auto">
+                  <span
+                    className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold border ${
+                      isOverdue
+                        ? 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-900/50 dark:text-rose-200 dark:border-rose-800'
+                        : isPartial
+                        ? 'bg-amber-100 text-amber-900 border-amber-200 dark:bg-[#d4af37]/20 dark:text-[#f3d273] dark:border-[#d4af37]/40'
+                        : isUpcoming
+                        ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/40 dark:text-sky-200 dark:border-sky-800'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-200 dark:border-emerald-800'
+                    }`}
+                  >
+                    {rep.status}
+                  </span>
+                  {isOverdue && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentAmount(String(rep.amount));
+                        setShowPaymentModal(true);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold transition cursor-pointer"
+                    >
+                      Settle
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          };
+
+          return (
         <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-            <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-              Repayments &amp; History
-            </h3>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 mb-3">
+            <div className="flex items-center flex-wrap gap-2">
+              <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider mr-1">
+                Repayments &amp; History
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedAdvanceFilter('all')}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer border ${
+                  validAdvFilter === 'all'
+                    ? 'bg-[#0f172a] dark:bg-[#f7d046] text-[#f7d046] dark:text-slate-950 border-[#0f172a] dark:border-[#d4af37]'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                All Advances ({displayAdvances.length})
+              </button>
+              {displayAdvances.map((adv) => {
+                const isClosed = adv.outstandingTotal === 0;
+                const isSelected = validAdvFilter === adv.advanceId;
+                return (
+                  <button
+                    key={adv.id}
+                    type="button"
+                    onClick={() => setSelectedAdvanceFilter(adv.advanceId)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer border font-mono ${
+                      isSelected
+                        ? 'bg-[#0f172a] dark:bg-[#f7d046] text-[#f7d046] dark:text-slate-950 border-[#0f172a] dark:border-[#d4af37]'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {adv.advanceId} • {isClosed ? 'Closed' : 'Active'}
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="button"
               onClick={() => {
                 setShowLedgerView(true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-xs text-slate-500 hover:text-slate-900 font-semibold flex items-center cursor-pointer"
+              className="text-xs text-slate-500 hover:text-slate-900 font-semibold flex items-center cursor-pointer shrink-0"
               title="Open Repayments Ledger & Summary Breakdown"
             >
               <span>View all</span>
@@ -803,130 +1168,144 @@ export function BorrowerDetailView({
             </button>
           </div>
 
-          {/* Installment items list */}
-          <div className="space-y-2">
-            {repayments.map((rep) => (
-              <div
-                key={rep.id}
-                className="flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:bg-slate-50/60 transition"
-              >
-                <div className="flex items-center space-x-3">
-                  <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                      rep.status === 'Upcoming'
-                        ? 'bg-amber-50 text-amber-600'
-                        : 'bg-emerald-50 text-emerald-600'
-                    }`}
-                  >
-                    {rep.status === 'Upcoming' ? (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M16 14v2.2l1.6 1" />
-                        <path d="M16 2v4" />
-                        <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" />
-                        <path d="M3 10h5" />
-                        <path d="M8 2v4" />
-                        <circle cx="16" cy="16" r="6" />
-                      </svg>
-                    ) : (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M8 2v4" />
-                        <path d="M16 2v4" />
-                        <rect width="18" height="18" x="3" y="4" rx="2" />
-                        <path d="M3 10h18" />
-                        <path d="m9 16 2 2 4-4" />
-                      </svg>
-                    )}
-                  </div>
-                  <div className="text-xs">
-                    <div className="font-medium text-slate-900">
-                      {rep.date} <span className="text-slate-400 mx-1">•</span> Installment #{rep.installmentNumber}{' '}
-                      <span className="text-slate-400 mx-1">•</span>{' '}
-                      <AmountDisplay amount={rep.amount} privacyMode={privacyMode} size="xs" />
-                    </div>
-                  </div>
+          <div className="space-y-4">
+            {pastTwoPayments.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Past 2 Payments
                 </div>
-
-                <span
-                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-medium border ${
-                    rep.status === 'Upcoming'
-                      ? 'bg-sky-50 text-sky-700 border-sky-100'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                  }`}
-                >
-                  {rep.status}
-                </span>
+                {pastTwoPayments.map(renderRow)}
               </div>
-            ))}
+            )}
+
+            {liveDueItems.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Live &amp; Overdue (Due Now)
+                </div>
+                {liveDueItems.map(renderRow)}
+              </div>
+            )}
+
+            {upcomingItems.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                  Upcoming Next Due
+                </div>
+                {upcomingItems.map(renderRow)}
+              </div>
+            )}
+
+            {pastTwoPayments.length === 0 && liveDueItems.length === 0 && upcomingItems.length === 0 && (
+              <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
+                All repayments settled for this advance.
+              </div>
+            )}
           </div>
         </div>
+          );
+        })()}
 
         {/* Right: Notes Section (4 cols) */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between gap-4">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-              <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Notes</h3>
+              <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Notes &amp; Transcripts</h3>
               <button
                 type="button"
-                onClick={() => showToast('Viewing all recorded field visit notes')}
-                className="text-slate-400 hover:text-slate-700 text-xs cursor-pointer"
+                onClick={() => openNotesForEntity(activeBorrower.name, 'loan_followup')}
+                className="text-[#946c09] hover:text-slate-900 text-xs font-semibold cursor-pointer"
               >
                 View all
               </button>
             </div>
 
-            {/* Note Entry Card */}
-            <div className="p-3 bg-amber-50/40 border-l-2 border-[#d4af37] rounded-r-lg">
-              <div className="flex items-start space-x-2">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="text-[#946c09] flex-shrink-0 mt-0.5"
-                >
-                  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                  <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                  <path d="M10 9H8" />
-                  <path d="M16 13H8" />
-                  <path d="M16 17H8" />
-                </svg>
-                <div className="text-xs text-slate-700 leading-relaxed">
-                  Visited by <strong className="text-slate-900 font-medium">Rahul Sharma (Agent)</strong> - Promised
-                  to pay on Nov 20.
+            <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1">
+              {notes
+                .filter(
+                  (n) =>
+                    !n.isArchived &&
+                    (n.linkedEntityId === activeBorrower.id ||
+                      n.linkedEntityLabel?.toLowerCase().includes(activeBorrower.name.toLowerCase()))
+                )
+                .map((n) => (
+                  <div
+                    key={n.id}
+                    className="p-3 bg-amber-50/40 border-l-2 border-[#d4af37] rounded-r-lg flex flex-col gap-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-900">{n.title}</span>
+                      {n.isPinned && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-[#946c09]">
+                          Pinned
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-700 leading-relaxed">{n.content}</p>
+                  </div>
+                ))}
+
+              {notes.filter(
+                (n) =>
+                  !n.isArchived &&
+                  (n.linkedEntityId === activeBorrower.id ||
+                    n.linkedEntityLabel?.toLowerCase().includes(activeBorrower.name.toLowerCase()))
+              ).length === 0 && (
+                <div className="p-3 bg-amber-50/40 border-l-2 border-[#d4af37] rounded-r-lg">
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    {activeBorrower.noteText || 'Visited by Rahul Sharma (Agent) - Promised to pay on schedule.'}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Last entry</span>
-            <span>Recorded 3 days ago</span>
-          </div>
+          {/* Quick Add Note (Syncs directly to Notes & Memos) */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newBorrowerNote.trim()) return;
+              await addNote({
+                title: `${activeBorrower.name}: Follow-up`,
+                content: newBorrowerNote.trim(),
+                category: 'loan_followup',
+                isPinned: pinBorrowerNote,
+                isAlertOn: false,
+                isArchived: false,
+                dueDate: activeBorrower.nextDueDate,
+                linkedEntityType: 'borrower',
+                linkedEntityId: activeBorrower.id,
+                linkedEntityLabel: `${activeBorrower.name} • Loan`,
+              });
+              setNewBorrowerNote('');
+              setPinBorrowerNote(false);
+              showToast('Note saved & synced to Notes & Memos');
+            }}
+            className="pt-3 border-t border-slate-100 flex flex-col gap-2"
+          >
+            <input
+              value={newBorrowerNote}
+              onChange={(e) => setNewBorrowerNote(e.target.value)}
+              placeholder="Add note (e.g. Will pay next week)..."
+              className="w-full h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pinBorrowerNote}
+                  onChange={(e) => setPinBorrowerNote(e.target.checked)}
+                />
+                <span>Pin to Notes</span>
+              </label>
+              <button
+                type="submit"
+                className="px-3 py-1 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 text-[11px] font-bold cursor-pointer"
+              >
+                Save Note
+              </button>
+            </div>
+          </form>
         </div>
       </section>
 
@@ -975,7 +1354,7 @@ export function BorrowerDetailView({
           <button
             type="button"
             onClick={() => setShowUploadModal(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#e2c04d] hover:bg-[#c9a636] text-[#0f172a] border border-[#d4af37]/30 rounded-lg text-xs font-bold shadow-2xs transition cursor-pointer active:scale-[0.98]"
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 rounded-lg text-xs font-bold shadow-2xs transition cursor-pointer active:scale-[0.98]"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -1234,7 +1613,7 @@ export function BorrowerDetailView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#e2c04d] hover:bg-[#c9a636] text-[#0f172a] border border-[#d4af37]/30 shadow-xs transition cursor-pointer active:scale-[0.98]"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 shadow-xs transition cursor-pointer active:scale-[0.98]"
                 >
                   Confirm Payout Record
                 </button>
@@ -1291,7 +1670,7 @@ export function BorrowerDetailView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#e2c04d] hover:bg-[#c9a636] text-[#0f172a] border border-[#d4af37]/30 shadow-xs transition cursor-pointer active:scale-[0.98]"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 shadow-xs transition cursor-pointer active:scale-[0.98]"
                 >
                   Upload &amp; Save
                 </button>
@@ -1307,6 +1686,181 @@ export function BorrowerDetailView({
         onClose={() => setIsEditModalOpen(false)}
         onSaved={showToast}
       />
+
+      {/* Merge People Modal */}
+      {showMergeModal && (() => {
+        const candidates = borrowers.filter(
+          (b) =>
+            b.id !== activeBorrower.id &&
+            (!mergeSearch.trim() ||
+              b.name.toLowerCase().includes(mergeSearch.toLowerCase().trim()) ||
+              (b.phone || '').toLowerCase().includes(mergeSearch.toLowerCase().trim()) ||
+              (b.borrowerId || '').toLowerCase().includes(mergeSearch.toLowerCase().trim()))
+        );
+        const selectedTarget = borrowers.find((b) => b.id === selectedMergeId) || null;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-lg p-6 flex flex-col gap-4">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-serif text-lg font-bold text-slate-900">Merge Two People</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Select a person to merge into <strong>{activeBorrower.name}</strong>. Both people&apos;s loans stay intact as separate advances.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMergeModal(false)}
+                  className="text-slate-400 hover:text-slate-700 text-lg leading-none cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Primary Person (Keep)</span>
+                  <span className="font-bold text-slate-900">{activeBorrower.name}</span>
+                  <span className="text-slate-500 ml-2">{activeBorrower.borrowerId || activeBorrower.phone || ''}</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                  Primary
+                </span>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold uppercase text-slate-500 block mb-1.5">
+                  Search &amp; Select Person to Merge Into {activeBorrower.name}
+                </label>
+                <input
+                  type="text"
+                  value={mergeSearch}
+                  onChange={(e) => setMergeSearch(e.target.value)}
+                  placeholder="Type name, phone, or ID..."
+                  className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
+                />
+                <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                  {candidates.length === 0 ? (
+                    <p className="p-4 text-center text-xs text-slate-400">No matching borrowers available to merge.</p>
+                  ) : (
+                    candidates.map((c) => {
+                      const isSel = selectedMergeId === c.id;
+                      const out = Math.max(0, c.totalReceivable - c.receivedAmount);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setSelectedMergeId(c.id)}
+                          className={`w-full px-3 py-2.5 text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                            isSel ? 'bg-amber-50/90' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <div>
+                            <p className="text-xs font-bold text-slate-900">{c.name}</p>
+                            <p className="text-[10px] text-slate-500">
+                              {c.borrowerId || 'Member'} {c.phone ? `• ${c.phone}` : ''} • {(c.advances?.length || 1)} loan(s)
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <AmountDisplay amount={out} privacyMode={privacyMode} size="xs" />
+                            <span className="block text-[10px] text-slate-400">Outstanding</span>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {selectedTarget && (
+                <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-950 space-y-1">
+                  <p className="font-bold">Merge Preview</p>
+                  <p className="text-[11px]">
+                    <strong>{selectedTarget.name}</strong> will be archived and their {(selectedTarget.advances?.length || 1)} loan(s) will be added under <strong>{activeBorrower.name}</strong>. You can Unmerge anytime.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowMergeModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedTarget}
+                  onClick={() => {
+                    if (!selectedTarget) return;
+                    mergeBorrowers(activeBorrower.id, selectedTarget.id);
+                    setShowMergeModal(false);
+                    showToast(`Merged ${selectedTarget.name} into ${activeBorrower.name}`);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0f172a] hover:bg-slate-800 text-white disabled:opacity-40 cursor-pointer"
+                >
+                  Confirm Merge
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Unmerge People Modal (Option A: Undo Merge Only) */}
+      {showUnmergeModal && (() => {
+        const mergedPeople = allBorrowers.filter((b) => b.mergedIntoBorrowerId === activeBorrower.id);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-md p-6 flex flex-col gap-4">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-serif text-lg font-bold text-slate-900">Unmerge People</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Restore a merged person back into their own separate borrower record with their loans.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowUnmergeModal(false)}
+                  className="text-slate-400 hover:text-slate-700 text-lg leading-none cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                {mergedPeople.length === 0 ? (
+                  <p className="p-4 text-center text-xs text-slate-400">No merged people attached.</p>
+                ) : (
+                  mergedPeople.map((mp) => (
+                    <div key={mp.id} className="p-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{mp.name}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {mp.borrowerId || 'Member'} • Merged {mp.mergedAt ? new Date(mp.mergedAt).toLocaleDateString('en-IN') : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          unmergeBorrower(activeBorrower.id, mp.id);
+                          setShowUnmergeModal(false);
+                          showToast(`Unmerged ${mp.name} back into a separate borrower.`);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                      >
+                        Unmerge
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

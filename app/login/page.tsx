@@ -485,7 +485,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
       >
         {/* Mobile Brand Header (Shown only on < lg) */}
         <div className="lg:hidden w-full max-w-md mx-auto text-center mb-5">
-          <h1 className="font-serif text-[23px] font-extrabold tracking-tight text-slate-900 uppercase">
+          <h1 className="font-serif text-[23px] font-medium tracking-tight text-slate-900 uppercase">
             PERSONAL TRACKER
           </h1>
           <p className="text-xs font-medium text-[#9a761e] mt-1 tracking-tight">
@@ -506,7 +506,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                 <span>PERSONAL WEALTH &amp; EXPENSE TRACKER</span>
               </div>
               {/* Brand Title & Core Value Proposition */}
-              <h1 className="font-serif text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 mb-3">
+              <h1 className="font-serif text-4xl sm:text-5xl font-medium tracking-tight text-slate-900 mb-3">
                 PERSONAL TRACKER
               </h1>
               <p className="text-xl sm:text-2xl font-bold text-[#b48e28] mb-5 tracking-tight">
@@ -612,7 +612,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       )}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <h2 className="font-serif text-xl lg:text-2xl font-bold text-slate-900 tracking-tight">
+                      <h2 className="font-serif text-xl lg:text-2xl font-medium text-slate-900 tracking-tight">
                         {mode === 'login' && 'Sign In'}
                         {mode === 'forgot' && 'Forgot Password'}
                         {mode === 'register' && (registerSubmitted ? 'Check Your Email' : 'Create Account')}
@@ -746,7 +746,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                     <div className="pt-1 flex flex-col gap-2.5">
                       <button
-                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -796,7 +796,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       <button
                         type="button"
                         onClick={() => switchMode('login')}
-                        className="mt-3 w-full py-2.5 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition flex items-center justify-center gap-2 cursor-pointer"
+                        className="mt-3 w-full py-2.5 px-4 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <span>Return to Sign In</span>
                       </button>
@@ -827,7 +827,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                       <div className="pt-1">
                         <button
-                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                           type="submit"
                           disabled={loading}
                         >
@@ -867,7 +867,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       <button
                         type="button"
                         onClick={() => switchMode('login')}
-                        className="mt-2 w-full py-2.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all cursor-pointer"
+                        className="mt-2 w-full py-2.5 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all cursor-pointer"
                       >
                         Proceed to Sign In
                       </button>
@@ -975,7 +975,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                       <div className="pt-1">
                         <button
-                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                           type="submit"
                           disabled={loading}
                         >
@@ -1071,7 +1071,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                     <div className="pt-1">
                       <button
-                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -1166,7 +1166,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                     <div className="pt-1">
                       <button
-                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >

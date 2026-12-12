@@ -3,10 +3,10 @@
 
 @theme {
   --breakpoint-md: 975px;
-  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-serif: 'Newsreader', Georgia, serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
-  --color-gold: #d4af37;
+  --color-gold: #f7d046;
   --color-gold-dark: #b48e28;
   --color-gold-light: #fef9e7;
 }
@@ -59,10 +59,10 @@
 }
 
 :root {
-  --font-newsreader: 'Playfair Display', Georgia, serif;
+  --font-newsreader: 'Newsreader', Georgia, serif;
   --font-manrope: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-jetbrains: 'JetBrains Mono', monospace;
-  --gold: #d4af37;
+  --gold: #f7d046;
   --gold-dark: #b48e28;
   --gold-light: #fef9e7;
 }
@@ -75,12 +75,25 @@
 }
 
 body {
-  background-color: #f8fafc;
+  background-color: #faf9f6;
   font-family: var(--font-manrope), sans-serif;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
+/* Editorial Serif Headings matching Newsreader screenshot aesthetic */
+.font-serif {
+  font-family: var(--font-serif) !important;
+}
+
+h1.font-serif,
+h2.font-serif,
+h3.font-serif,
+h4.font-serif {
+  font-weight: 500 !important;
+  letter-spacing: -0.015em !important;
 }
 
 /* Material symbols outlined styling */
@@ -99,9 +112,9 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Dedicated numeric KPI display class: uses Playfair Display serif matching application signature typography */
+/* Dedicated numeric KPI display class: uses Newsreader/Playfair editorial serif */
 .font-kpi-val {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: var(--font-serif), Georgia, serif;
   font-size: 26px;
   line-height: 34px;
   font-weight: 600;
@@ -123,39 +136,41 @@ body {
 
 /* Custom typography classes matching design with strict lining numbers */
 .font-headline-lg-mobile {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Newsreader', Georgia, serif;
   font-size: 26px;
   line-height: 34px;
-  letter-spacing: -0.01em;
-  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
 }
 
 .font-headline-lg {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Newsreader', Georgia, serif;
   font-size: 32px;
   line-height: 40px;
   letter-spacing: -0.015em;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
 }
 
 .font-headline-md {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Newsreader', Georgia, serif;
   font-size: 24px;
   line-height: 32px;
-  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
 }
 
 .font-headline-sm {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Newsreader', Georgia, serif;
   font-size: 20px;
   line-height: 28px;
-  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
 }
@@ -198,16 +213,16 @@ body {
   font-weight: 500;
 }
 
-/* Golden Primary Action Button Utility matching Save Expense */
+/* Golden Primary Action Button Utility matching Sovereign Yellow CTA */
 .btn-gold {
-  background-color: #e2c04d;
-  color: #020617;
+  background-color: #f7d046;
+  color: #0f172a;
   font-weight: 700;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-gold:hover {
-  background-color: #c9a636;
+  background-color: #ecc135;
 }
 
 /* Warm Gold-Tinted & Slate Shimmer Loading Utilities */
@@ -334,6 +349,7 @@ html.dark .auth-viewport {
 
 /* Primary Page & Canvas Backgrounds */
 html.dark .bg-\[\#f8fafc\],
+html.dark .bg-\[\#faf9f6\],
 html.dark .bg-\[\#fbfaf6\],
 html.dark .bg-\[\#fafbfd\] {
   background-color: #070d1a !important;
@@ -356,12 +372,14 @@ html.dark .bg-white\/70 {
 
 /* Subtle Nested Surfaces */
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/90,
 html.dark .bg-slate-50\/80,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/40,
 html.dark .bg-\[\#fafafa\],
+html.dark .bg-\[\#f6f4ee\],
 html.dark .bg-\[\#f1f5f9\],
 html.dark .bg-\[\#fefdf8\],
 html.dark .bg-\[\#fcf9f2\] {
@@ -381,6 +399,7 @@ html.dark .bg-slate-200\/50 {
 
 html.dark .hover\:bg-white:hover,
 html.dark .hover\:bg-\[\#f8fafc\]:hover,
+html.dark .hover\:bg-\[\#faf9f6\]:hover,
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-50\/80:hover,
 html.dark .hover\:bg-slate-50\/70:hover,
@@ -453,29 +472,31 @@ html.dark .hover\:text-slate-700:hover {
 /* Preserve Dark Ink on Gold Buttons & Gold Badges */
 html.dark .btn-gold,
 html.dark .btn-gold *,
+html.dark .bg-\[\#f7d046\],
+html.dark .bg-\[\#f7d046\] *,
 html.dark .bg-\[\#e2c04d\],
 html.dark .bg-\[\#e2c04d\] *,
 html.dark .bg-\[\#d4af37\],
 html.dark .bg-\[\#d4af37\] *,
 html.dark .bg-\[\#eed885\],
 html.dark .bg-\[\#eed885\] * {
-  color: #020617 !important;
+  color: #0f172a !important;
 }
 
-/* Preserve Distinct Dark Buttons (e.g. Active Pill / Explore App / Badges) */
-html.dark .bg-slate-900,
-html.dark .bg-slate-950,
-html.dark .bg-\[\#0f172a\] {
+/* Preserve Distinct Dark Buttons unless an explicit dark:bg-* override is provided */
+html.dark .bg-slate-900:not([class*="dark:bg-"]),
+html.dark .bg-slate-950:not([class*="dark:bg-"]),
+html.dark .bg-\[\#0f172a\]:not([class*="dark:bg-"]) {
   background-color: #1e293b !important;
   border-color: #334155 !important;
 }
 
-html.dark .bg-slate-900 *,
-html.dark .bg-slate-950 *,
-html.dark .bg-\[\#0f172a\] *,
-html.dark .bg-slate-900.text-white,
-html.dark .bg-slate-950.text-white,
-html.dark .bg-\[\#0f172a\].text-white {
+html.dark .bg-slate-900:not([class*="dark:bg-"]) *,
+html.dark .bg-slate-950:not([class*="dark:bg-"]) *,
+html.dark .bg-\[\#0f172a\]:not([class*="dark:bg-"]) *,
+html.dark .bg-slate-900:not([class*="dark:bg-"]).text-white,
+html.dark .bg-slate-950:not([class*="dark:bg-"]).text-white,
+html.dark .bg-\[\#0f172a\]:not([class*="dark:bg-"]).text-white {
   color: #f8fafc !important;
 }
 
@@ -513,6 +534,8 @@ html.dark .bg-red-50\/50,
 html.dark .bg-red-100,
 html.dark .bg-rose-50,
 html.dark .bg-rose-50\/40,
+html.dark .bg-rose-50\/60,
+html.dark .bg-rose-50\/80,
 html.dark .bg-rose-100,
 html.dark .bg-\[\#fdf2f2\],
 html.dark .hover\:bg-red-50:hover,
@@ -528,6 +551,8 @@ html.dark .hover\:bg-rose-100:hover {
 html.dark .text-red-800,
 html.dark .text-red-700,
 html.dark .text-red-600,
+html.dark .text-rose-900,
+html.dark .text-rose-800,
 html.dark .text-rose-700,
 html.dark .text-rose-600,
 html.dark .text-\[\#7f1d1d\],
@@ -536,6 +561,8 @@ html.dark .text-\[\#991b1b\] {
 }
 
 html.dark .bg-amber-50,
+html.dark .bg-amber-100,
+html.dark .bg-amber-100\/80,
 html.dark .bg-amber-50\/80,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-50\/60,

@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { useFinance } from '@/components/context/finance-context';
 import { BorrowerLoan } from './loans-interest-view';
 import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
+import { CombinedSettleModal, CombinedSettleTarget } from './combined-settle-modal';
 
 interface RepaymentsLedgerViewProps {
   borrower: BorrowerLoan;
@@ -16,10 +19,14 @@ interface InstallmentRow {
   installmentNum: number;
   dueDate: string;
   amount: number;
+  baseAmount?: number;
+  paidAmount?: number;
+  carryForwardAmount?: number;
+  note?: string;
   paymentDate: string;
   method: string;
   referenceId: string;
-  status: 'Completed' | 'Overdue' | 'Upcoming';
+  status: 'Completed' | 'Partial' | 'Overdue' | 'Upcoming';
 }
 
 interface AdvanceGroupData {
@@ -36,295 +43,204 @@ interface AdvanceGroupData {
 }
 
 export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans }: RepaymentsLedgerViewProps) {
-  const { privacyMode, setActiveTab } = useFinance();
+  const { privacyMode, setActiveTab, recordLoanRepayment } = useFinance();
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'Completed' | 'Overdue' | 'Upcoming'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'Completed' | 'Partial' | 'Overdue' | 'Upcoming'>('all');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [settleTarget, setSettleTarget] = useState<CombinedSettleTarget | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  const toggleGroup = (advanceId: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [advanceId]: !prev[advanceId] }));
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // 3 Advance groups with complete 26 installments
-  const advanceGroups: AdvanceGroupData[] = useMemo(
-    () => [
-      {
-        advanceId: `ADV-${borrower.badgeNumber || 1}091`,
-        sanctionedAmount: borrower.principalAmount,
-        statusTag: borrower.status === 'paid' ? 'Completed / Closed' : 'Active',
-        disbursedDate: borrower.dateGiven || '05 Jan 2025',
-        agent: 'Field Officer (Witnessed)',
-        installmentSummary: `${borrower.tenureMonths || 12} Installments of ₹${Math.round(borrower.totalReceivable / (borrower.tenureMonths || 12)).toLocaleString('en-IN')}`,
-        collectedAmount: borrower.receivedAmount,
-        collectedRatio: `${borrower.progressPercent}%`,
-        remainingAmount: Math.max(0, borrower.totalReceivable - borrower.receivedAmount),
-        installments: [
-          {
-            installmentNum: 1,
-            dueDate: '10 Feb 2025',
-            amount: 2500,
-            paymentDate: '09 Feb 2025',
-            method: 'UPI',
-            referenceId: 'AL247889151',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 2,
-            dueDate: '10 Mar 2025',
-            amount: 2500,
-            paymentDate: '10 Mar 2025',
-            method: 'UPI',
-            referenceId: 'AL247889282',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 3,
-            dueDate: '10 Apr 2025',
-            amount: 2500,
-            paymentDate: '09 Apr 2025',
-            method: 'Cash',
-            referenceId: 'AL247889387',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 4,
-            dueDate: '10 May 2025',
-            amount: 2500,
-            paymentDate: '09 May 2025',
-            method: 'Net Banking',
-            referenceId: 'AL247889501',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 5,
-            dueDate: '10 Jun 2025',
-            amount: 2500,
-            paymentDate: '10 Jun 2025',
-            method: 'UPI',
-            referenceId: 'AL247889720',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 6,
-            dueDate: '10 Jul 2025',
-            amount: 2500,
-            paymentDate: 'Overdue (15d)',
-            method: 'UPI',
+  // Dynamic Advance Group(s) derived directly from the active borrower (supports multi-advance borrowers like Priya)
+  const advanceGroups: AdvanceGroupData[] = useMemo(() => {
+    const buildGroup = (opts: {
+      advanceId: string;
+      sanctioned: number;
+      totalReceivable: number;
+      collected: number;
+      tenure: number;
+      disbursedDate: string;
+      agent: string;
+      recordedReps: typeof borrower.repayments;
+      overdueCountVal: number;
+      carryForwardVal: number;
+      useBorrowerNextDue?: boolean;
+    }): AdvanceGroupData => {
+      const tenure = Math.max(1, opts.tenure);
+      const totalReceivable = Math.max(0, opts.totalReceivable);
+      const collected = Math.max(0, opts.collected);
+      const remaining = Math.max(0, totalReceivable - collected);
+      const isBullet =
+        borrower.repaymentMode === 'interest_only_bullet' ||
+        (borrower.contractType || '').toLowerCase().includes('interest-only') ||
+        (borrower.payoutFrequency || '').toLowerCase().includes('interest-only');
+      const monthlyInt = Math.round(opts.sanctioned * ((borrower.interestRate || 0) / 100));
+      const baseAmt = isBullet && monthlyInt > 0 ? monthlyInt : Math.round(totalReceivable / tenure);
+      const recordedReps = opts.recordedReps || [];
+      const settledOrPartialReps = recordedReps.filter((r) => r.status === 'Completed' || r.status === 'Partial');
+      const completedCount =
+        settledOrPartialReps.length > 0
+          ? Math.min(tenure, settledOrPartialReps.length)
+          : baseAmt > 0
+          ? Math.min(tenure, Math.floor(collected / baseAmt))
+          : 0;
+      const overdueCount = Math.min(Math.max(0, tenure - completedCount), opts.overdueCountVal);
+
+      const parsedStart =
+        opts.useBorrowerNextDue && borrower.nextDueDate
+          ? new Date(/\d{4}/.test(borrower.nextDueDate) ? borrower.nextDueDate : `${borrower.nextDueDate}, ${new Date().getFullYear()}`)
+          : new Date();
+      const baseDate = Number.isNaN(parsedStart.getTime()) ? new Date() : parsedStart;
+
+      let carryApplied = false;
+      const installments: InstallmentRow[] = Array.from({ length: tenure }, (_, idx) => {
+        const num = idx + 1;
+        const repMatch = recordedReps.find((r) => r.installmentNum === num) || settledOrPartialReps[idx];
+        const isLast = num === tenure;
+        const instAmt = isLast ? Math.max(0, totalReceivable - baseAmt * (tenure - 1)) : baseAmt;
+
+        const targetMonthRaw = baseDate.getMonth() + (idx - completedCount);
+        const targetYear = baseDate.getFullYear() + Math.floor(targetMonthRaw / 12);
+        const targetMonth = ((targetMonthRaw % 12) + 12) % 12;
+        const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+        const due = new Date(targetYear, targetMonth, Math.min(baseDate.getDate(), maxDay));
+        const dueLabel = due.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        });
+
+        if (repMatch?.status === 'Partial') {
+          const paid = repMatch.paidAmount ?? Math.max(0, instAmt - (repMatch.carryForwardAmount || 0));
+          const cf = repMatch.carryForwardAmount ?? Math.max(0, instAmt - paid);
+          return {
+            installmentNum: num,
+            dueDate: repMatch.dueDate || dueLabel,
+            amount: instAmt,
+            baseAmount: instAmt,
+            paidAmount: paid,
+            carryForwardAmount: cf,
+            note: repMatch.note || `Paid ₹${paid.toLocaleString('en-IN')} • ₹${cf.toLocaleString('en-IN')} carried forward`,
+            paymentDate: repMatch.paymentDate || dueLabel,
+            method: repMatch.method || borrower.paymentMode || 'UPI',
+            referenceId: repMatch.referenceId || `REF-${borrower.badgeNumber || '1'}${String(num).padStart(3, '0')}`,
+            status: 'Partial' as const,
+          };
+        }
+
+        if (idx < completedCount) {
+          return {
+            installmentNum: num,
+            dueDate: repMatch?.dueDate || dueLabel,
+            amount: repMatch?.amount || instAmt,
+            baseAmount: instAmt,
+            paymentDate: repMatch?.paymentDate || dueLabel,
+            method: repMatch?.method || borrower.paymentMode || 'UPI',
+            referenceId: repMatch?.referenceId || `REF-${borrower.badgeNumber || '1'}${String(num).padStart(3, '0')}`,
+            status: 'Completed' as const,
+          };
+        }
+
+        if (idx < completedCount + overdueCount) {
+          return {
+            installmentNum: num,
+            dueDate: repMatch?.dueDate || dueLabel,
+            amount: repMatch?.amount || instAmt,
+            baseAmount: instAmt,
+            paymentDate: 'Overdue',
+            method: borrower.paymentMode || 'UPI',
             referenceId: '—',
-            status: 'Overdue',
-          },
-          {
-            installmentNum: 7,
-            dueDate: '10 Aug 2025',
-            amount: 2500,
-            paymentDate: '—',
-            method: 'UPI',
-            referenceId: '—',
-            status: 'Upcoming',
-          },
-          {
-            installmentNum: 8,
-            dueDate: '10 Sep 2025',
-            amount: 2500,
-            paymentDate: '—',
-            method: 'Cash',
-            referenceId: '—',
-            status: 'Upcoming',
-          },
-          {
-            installmentNum: 9,
-            dueDate: '10 Oct 2025',
-            amount: 2500,
-            paymentDate: '—',
-            method: 'UPI',
-            referenceId: '—',
-            status: 'Upcoming',
-          },
-          {
-            installmentNum: 10,
-            dueDate: '10 Nov 2025',
-            amount: 2500,
-            paymentDate: '—',
-            method: 'Net Banking',
-            referenceId: '—',
-            status: 'Upcoming',
-          },
-        ],
-      },
-      {
-        advanceId: 'ADV-1021',
-        sanctionedAmount: 20000,
-        statusTag: 'Active',
-        disbursedDate: '18 Aug 2024',
-        agent: 'Direct Sovereign Wire',
-        installmentSummary: '8 Installments of ₹2,500',
-        collectedAmount: 15000,
-        collectedRatio: '6/8',
-        remainingAmount: 5000,
-        installments: [
-          {
-            installmentNum: 1,
-            dueDate: '18 Sep 2024',
-            amount: 2500,
-            paymentDate: '18 Sep 2024',
-            method: 'UPI',
-            referenceId: 'AL241889104',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 2,
-            dueDate: '18 Oct 2024',
-            amount: 2500,
-            paymentDate: '18 Oct 2024',
-            method: 'Cash',
-            referenceId: 'AL241889118',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 3,
-            dueDate: '18 Nov 2024',
-            amount: 2500,
-            paymentDate: '18 Nov 2024',
-            method: 'Net Banking',
-            referenceId: 'AL241889222',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 4,
-            dueDate: '18 Dec 2024',
-            amount: 2500,
-            paymentDate: '17 Dec 2024',
-            method: 'UPI',
-            referenceId: 'AL241889312',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 5,
-            dueDate: '18 Jan 2025',
-            amount: 2500,
-            paymentDate: '18 Jan 2025',
-            method: 'UPI',
-            referenceId: 'AL241889410',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 6,
-            dueDate: '18 Feb 2025',
-            amount: 2500,
-            paymentDate: '17 Feb 2025',
-            method: 'Cash',
-            referenceId: 'AL241889502',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 7,
-            dueDate: '18 Mar 2025',
-            amount: 2500,
-            paymentDate: '—',
-            method: 'UPI',
-            referenceId: '—',
-            status: 'Upcoming',
-          },
-          {
-            installmentNum: 8,
-            dueDate: '18 Apr 2025',
-            amount: 2500,
-            paymentDate: '—',
-            method: 'UPI',
-            referenceId: '—',
-            status: 'Upcoming',
-          },
-        ],
-      },
-      {
-        advanceId: 'ADV-2010',
-        sanctionedAmount: 20000,
-        statusTag: 'Completed / Closed',
-        disbursedDate: '14 May 2024',
-        agent: 'Rahul Sharma',
-        installmentSummary: '8 Installments of ₹2,500',
-        collectedAmount: 20000,
-        collectedRatio: '100% Cleared',
-        remainingAmount: 0,
-        installments: [
-          {
-            installmentNum: 1,
-            dueDate: '14 Jun 2024',
-            amount: 2500,
-            paymentDate: '12 Jun 2024',
-            method: 'UPI',
-            referenceId: 'AL241589241',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 2,
-            dueDate: '14 Jul 2024',
-            amount: 2500,
-            paymentDate: '14 Jul 2024',
-            method: 'UPI',
-            referenceId: 'AL241589324',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 3,
-            dueDate: '14 Aug 2024',
-            amount: 2500,
-            paymentDate: '13 Aug 2024',
-            method: 'Cash',
-            referenceId: 'AL241589410',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 4,
-            dueDate: '14 Sep 2024',
-            amount: 2500,
-            paymentDate: '14 Sep 2024',
-            method: 'Net Banking',
-            referenceId: 'AL241589512',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 5,
-            dueDate: '14 Oct 2024',
-            amount: 2500,
-            paymentDate: '11 Oct 2024',
-            method: 'UPI',
-            referenceId: 'AL241589593',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 6,
-            dueDate: '14 Nov 2024',
-            amount: 2500,
-            paymentDate: '14 Nov 2024',
-            method: 'UPI',
-            referenceId: 'AL241589711',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 7,
-            dueDate: '14 Dec 2024',
-            amount: 2500,
-            paymentDate: '14 Dec 2024',
-            method: 'Cash',
-            referenceId: 'AL241589804',
-            status: 'Completed',
-          },
-          {
-            installmentNum: 8,
-            dueDate: '14 Jan 2025',
-            amount: 2500,
-            paymentDate: '12 Jan 2025',
-            method: 'Net Banking',
-            referenceId: 'AL241589922',
-            status: 'Completed',
-          },
-        ],
-      },
-    ],
-    []
-  );
+            status: 'Overdue' as const,
+          };
+        }
+
+        const carryForward = !carryApplied ? opts.carryForwardVal : 0;
+        if (carryForward > 0) carryApplied = true;
+        return {
+          installmentNum: num,
+          dueDate:
+            repMatch?.dueDate ||
+            (idx === completedCount && opts.useBorrowerNextDue && borrower.nextDueDate ? borrower.nextDueDate : dueLabel),
+          amount: instAmt + carryForward,
+          baseAmount: instAmt,
+          carryForwardAmount: carryForward > 0 ? carryForward : undefined,
+          note: carryForward > 0 ? `Includes +₹${carryForward.toLocaleString('en-IN')} carried forward from partial payment` : undefined,
+          paymentDate: '—',
+          method: borrower.paymentMode || 'UPI',
+          referenceId: '—',
+          status: 'Upcoming' as const,
+        };
+      });
+
+      const ratioPct = totalReceivable > 0 ? Math.round((collected / totalReceivable) * 100) : 0;
+      return {
+        advanceId: opts.advanceId,
+        sanctionedAmount: opts.sanctioned,
+        statusTag: remaining === 0 ? 'Completed / Closed' : 'Active',
+        disbursedDate: opts.disbursedDate,
+        agent: opts.agent,
+        installmentSummary: isBullet
+          ? tenure > 1
+            ? `${tenure - 1} × ₹${baseAmt.toLocaleString('en-IN')} Interest + ₹${Math.max(0, totalReceivable - baseAmt * (tenure - 1)).toLocaleString('en-IN')} at Maturity`
+            : `1 Maturity Payment of ₹${totalReceivable.toLocaleString('en-IN')}`
+          : `${tenure} Installments of ₹${baseAmt.toLocaleString('en-IN')}`,
+        collectedAmount: collected,
+        collectedRatio: `${ratioPct}%`,
+        remainingAmount: remaining,
+        installments,
+      };
+    };
+
+    if (borrower.advances && borrower.advances.length > 0) {
+      return borrower.advances.map((adv, idx) => {
+        const totalRec = Math.max(0, adv.total || adv.issueAmount);
+        const rem = Math.max(0, adv.outstandingTotal);
+        const col = Math.max(0, totalRec - rem);
+        const reps = adv.repayments || (idx === 0 ? borrower.repayments : undefined);
+        const ten = adv.tenureMonths || (idx === 0 ? borrower.tenureMonths || 12 : 8);
+        return buildGroup({
+          advanceId: adv.advanceId,
+          sanctioned: adv.issueAmount,
+          totalReceivable: totalRec,
+          collected: col,
+          tenure: ten,
+          disbursedDate: adv.issueDate,
+          agent: adv.agent,
+          recordedReps: reps,
+          overdueCountVal: adv.overdueCount || 0,
+          carryForwardVal: adv.carryForwardAmount || 0,
+          useBorrowerNextDue: idx === 0,
+        });
+      });
+    }
+
+    const totalReceivable = Math.max(0, borrower.totalReceivable || borrower.principalAmount || 0);
+    const collected = Math.max(0, borrower.receivedAmount || 0);
+    return [
+      buildGroup({
+        advanceId: borrower.borrowerId ? `ADV-${borrower.borrowerId}` : `ADV-${borrower.badgeNumber || 1}091`,
+        sanctioned: borrower.principalAmount,
+        totalReceivable,
+        collected,
+        tenure: borrower.tenureMonths || 12,
+        disbursedDate: borrower.dateGiven || 'Today',
+        agent: borrower.paymentMode || 'Direct Transfer',
+        recordedReps: borrower.repayments,
+        overdueCountVal: borrower.overdueCount || 0,
+        carryForwardVal: borrower.carryForwardAmount || 0,
+        useBorrowerNextDue: true,
+      }),
+    ];
+  }, [borrower]);
 
   // Filtered Advances
   const filteredGroups = useMemo(() => {
@@ -396,6 +312,240 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
     showToast(`Downloaded Repayments Ledger Audit CSV for ${borrower.name}`);
   };
 
+  // Export Branded PDF with Logo Emblem
+  const handleExportPDF = async () => {
+    if (isDownloadingPdf) return;
+    setIsDownloadingPdf(true);
+    try {
+      const doc = new jsPDF();
+
+      // Load and add brand logo in top right header
+      try {
+        const logoData = await new Promise<string | null>((resolve) => {
+          const logoImg = new Image();
+          logoImg.crossOrigin = 'anonymous';
+          const timer = setTimeout(() => resolve(null), 1500);
+          logoImg.onload = () => {
+            clearTimeout(timer);
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = logoImg.width;
+              canvas.height = logoImg.height;
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                const r = 50;
+                ctx.beginPath();
+                ctx.moveTo(r, 0);
+                ctx.lineTo(canvas.width - r, 0);
+                ctx.quadraticCurveTo(canvas.width, 0, canvas.width, r);
+                ctx.lineTo(canvas.width, canvas.height - r);
+                ctx.quadraticCurveTo(canvas.width, canvas.height, canvas.width - r, canvas.height);
+                ctx.lineTo(r, canvas.height);
+                ctx.quadraticCurveTo(0, canvas.height, 0, canvas.height - r);
+                ctx.lineTo(0, r);
+                ctx.quadraticCurveTo(0, 0, r, 0);
+                ctx.closePath();
+                ctx.clip();
+                ctx.drawImage(logoImg, 0, 0);
+                resolve(canvas.toDataURL('image/png'));
+                return;
+              }
+            } catch {}
+            resolve(null);
+          };
+          logoImg.onerror = () => {
+            clearTimeout(timer);
+            resolve(null);
+          };
+          logoImg.src = '/brand-logo.png';
+        });
+
+        if (logoData) {
+          doc.addImage(logoData, 'PNG', 166, 14, 30, 20);
+        }
+      } catch (logoErr) {
+        console.warn('Brand logo embed skipped:', logoErr);
+      }
+
+      // Header & Brand Emblem
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text('PERSONAL TRACKER', 14, 18);
+
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(180, 142, 40);
+      doc.text('SOVEREIGN WEALTH & LENDING SUITE', 14, 23);
+
+      doc.setFontSize(13);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text('REPAYMENTS LEDGER & SUMMARY BREAKDOWN', 14, 32);
+
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `Generated on: ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}  |  Borrower Audit Folio: ${borrower.name}`,
+        14,
+        37
+      );
+
+      // Borrower & Portfolio Summary Box
+      const totalReceivable = advanceGroups.reduce((s, g) => s + g.sanctionedAmount, 0);
+      const collected = advanceGroups.reduce((s, g) => s + g.collectedAmount, 0);
+      const remaining = advanceGroups.reduce((s, g) => s + g.remainingAmount, 0);
+      const recoveryPct = totalReceivable > 0 ? Math.round((collected / totalReceivable) * 100) : 0;
+      const allInsts = advanceGroups.flatMap((g) => g.installments);
+      const overdueInsts = allInsts.filter((i) => i.status === 'Overdue');
+      const partialInsts = allInsts.filter((i) => i.status === 'Partial');
+      const nextUpcoming = allInsts.find((i) => i.status === 'Upcoming');
+      const overdueSum = overdueInsts.reduce((s, i) => s + i.amount, 0);
+      const carryForward = borrower.carryForwardAmount || partialInsts.reduce((s, i) => s + (i.carryForwardAmount || 0), 0);
+      const nextBase = nextUpcoming ? nextUpcoming.baseAmount ?? nextUpcoming.amount : 0;
+      const combinedDueNow = overdueSum + nextBase + carryForward;
+      const futureBal = Math.max(0, remaining - combinedDueNow);
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(14, 42, 182, 34, 2.5, 2.5, 'FD');
+
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('BORROWER', 20, 48);
+      doc.text('CONTRACT / TENURE', 80, 48);
+      doc.text('OVERDUE / PARTIAL', 140, 48);
+
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(borrower.name, 20, 53);
+      doc.text(`${borrower.contractType || 'Standard'} (${borrower.tenureMonths || 12}M)`, 80, 53);
+      doc.setTextColor(overdueInsts.length > 0 ? 190 : 15, overdueInsts.length > 0 ? 18 : 23, overdueInsts.length > 0 ? 60 : 42);
+      doc.text(`${overdueInsts.length} Overdue | ${partialInsts.length} Partial`, 140, 53);
+
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text('TOTAL SANCTIONED', 20, 59);
+      doc.text('COLLECTED TO DATE', 80, 59);
+      doc.text('TOTAL OUTSTANDING', 140, 59);
+
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Rs. ${totalReceivable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 20, 64);
+      doc.setTextColor(5, 150, 105);
+      doc.text(`Rs. ${collected.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (${recoveryPct}%)`, 80, 64);
+      doc.setTextColor(remaining > 0 ? 190 : 15, remaining > 0 ? 18 : 23, remaining > 0 ? 60 : 42);
+      doc.text(`Rs. ${remaining.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 140, 64);
+
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(180, 142, 40);
+      const advFormula = advanceGroups
+        .map((g) => `${g.advanceId}: Rs. ${g.remainingAmount.toLocaleString('en-IN')}`)
+        .join(' + ');
+      doc.text(
+        `TO COLLECT FORMULA: ${advFormula} = Total to Collect: Rs. ${remaining.toLocaleString('en-IN')}`,
+        20,
+        72
+      );
+
+      let tableStartY = 80;
+      if (overdueSum > 0 || carryForward > 0) {
+        doc.setDrawColor(253, 164, 175);
+        doc.setFillColor(255, 241, 242);
+        doc.roundedRect(14, 79, 182, 11, 2, 2, 'FD');
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(159, 18, 57);
+        doc.text(
+          `COMBINED DUE NOW: Rs. ${combinedDueNow.toLocaleString('en-IN')}  (Overdue: Rs. ${overdueSum.toLocaleString('en-IN')} + Next Due: Rs. ${nextBase.toLocaleString('en-IN')} + Partial Carry-Forward: Rs. ${carryForward.toLocaleString('en-IN')})`,
+          18,
+          86
+        );
+        tableStartY = 94;
+      }
+
+      // Installments Table
+      const tableHead = [['Advance', '#', 'Due Date', 'Amount', 'Payment Date', 'Method', 'Reference / Notes', 'Status']];
+      const tableBody: string[][] = [];
+      filteredGroups.forEach((g) => {
+        g.installments.forEach((inst) => {
+          const amtText =
+            inst.status === 'Partial' && inst.paidAmount !== undefined
+              ? `Rs. ${inst.paidAmount.toLocaleString('en-IN')} / Rs. ${inst.amount.toLocaleString('en-IN')}`
+              : inst.carryForwardAmount && inst.status === 'Upcoming'
+              ? `Rs. ${inst.amount.toLocaleString('en-IN')} (+Rs. ${inst.carryForwardAmount.toLocaleString('en-IN')} CF)`
+              : `Rs. ${inst.amount.toLocaleString('en-IN')}`;
+          const refOrNote = inst.note ? `${inst.referenceId} (${inst.note.replace(/₹/g, 'Rs. ')})` : inst.referenceId;
+          tableBody.push([
+            g.advanceId,
+            `#${inst.installmentNum}`,
+            inst.dueDate,
+            amtText,
+            inst.paymentDate,
+            inst.method,
+            refOrNote,
+            inst.status,
+          ]);
+        });
+      });
+
+      const runAutoTable = (autoTable as any).default || autoTable;
+      runAutoTable(doc, {
+        startY: tableStartY,
+        head: tableHead,
+        body: tableBody,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [15, 23, 42],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 7.5,
+          halign: 'center',
+        },
+        styles: {
+          fontSize: 7.5,
+          cellPadding: 2.8,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
+        columnStyles: {
+          0: { halign: 'left', fontStyle: 'bold' },
+          1: { halign: 'center' },
+          3: { halign: 'right', fontStyle: 'bold' },
+          7: { halign: 'center', fontStyle: 'bold' },
+        },
+      });
+
+      const finalY = (doc as any).lastAutoTable ? (doc as any).lastAutoTable.finalY + 10 : 180;
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'italic');
+      doc.setTextColor(148, 163, 184);
+      doc.text(
+        'This repayments ledger audit folio is generated by Personal Tracker for private ledger documentation & borrower clarity.',
+        14,
+        Math.min(finalY, 282)
+      );
+
+      const fileName = `Repayments_Ledger_${borrower.name.replace(/\s+/g, '_')}_Audit.pdf`;
+      doc.save(fileName);
+      showToast(`Downloaded ${fileName}`);
+    } catch (err) {
+      console.error('PDF Generation Error:', err);
+      showToast('Failed to generate PDF');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="flex flex-col w-full space-y-6 font-sans text-slate-800 antialiased animate-fadeIn pb-12">
       {/* Toast Notification */}
@@ -441,19 +591,39 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
             Repayments Ledger &amp; Summary Breakdown
           </h1>
           <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-            <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>2 Active Advances</span>
-            </span>
-            <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-              <span>1 Closed Advance</span>
-            </span>
+            {(() => {
+              const activeCnt = advanceGroups.filter((g) => g.statusTag === 'Active').length;
+              const closedCnt = advanceGroups.filter((g) => g.statusTag !== 'Active').length;
+              return (
+                <>
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>{activeCnt} Active {activeCnt === 1 ? 'Advance' : 'Advances'}</span>
+                  </span>
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    <span>{closedCnt} Closed {closedCnt === 1 ? 'Advance' : 'Advances'}</span>
+                  </span>
+                </>
+              );
+            })()}
           </div>
         </div>
 
-        {/* Action Button: Export Audit CSV */}
-        <div className="flex items-center space-x-3 shrink-0">
+        {/* Action Buttons: Download Branded PDF & Export Audit CSV */}
+        <div className="flex items-center space-x-2.5 shrink-0 flex-wrap gap-y-2">
+          <button
+            type="button"
+            onClick={handleExportPDF}
+            disabled={isDownloadingPdf}
+            className={`btn-shimmer ${isDownloadingPdf ? 'is-loading' : ''} inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl border border-[#d4af37]/60 bg-[#f7f2e2] hover:bg-[#efe6ca] text-[#8a6510] font-semibold text-xs shadow-xs transition cursor-pointer disabled:opacity-60`}
+            title="Download branded Repayments Ledger PDF"
+          >
+            <span className="material-symbols-outlined text-[16px]">
+              {isDownloadingPdf ? 'progress_activity' : 'picture_as_pdf'}
+            </span>
+            <span>{isDownloadingPdf ? 'Generating...' : 'Download PDF'}</span>
+          </button>
           <button
             type="button"
             onClick={handleExportCSV}
@@ -466,21 +636,34 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
       </section>
 
       {/* PORTFOLIO SUMMARY METRIC CARDS */}
+      {(() => {
+        const allInsts = advanceGroups.flatMap((g) => g.installments);
+        const settledCount = allInsts.filter((i) => i.status === 'Completed').length;
+        const partialInsts = allInsts.filter((i) => i.status === 'Partial');
+        const overdueInsts = allInsts.filter((i) => i.status === 'Overdue');
+        const overdueTotal = overdueInsts.reduce((s, i) => s + i.amount, 0);
+        const carryForwardTotal = allInsts.reduce((s, i) => s + (i.carryForwardAmount || 0), 0) || borrower.carryForwardAmount || 0;
+        const totalSanctioned = advanceGroups.reduce((s, g) => s + g.sanctionedAmount, 0);
+        const totalCollectedAll = advanceGroups.reduce((s, g) => s + g.collectedAmount, 0);
+        const totalOutstanding = advanceGroups.reduce((s, g) => s + g.remainingAmount, 0);
+        const recoveryPctAll = totalSanctioned > 0 ? Math.round((totalCollectedAll / totalSanctioned) * 100) : 0;
+        return (
+        <>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Metric 1: Total Sanctioned */}
         <div className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-2xs flex flex-col justify-between relative overflow-hidden group hover:border-[#d4af37]/40 transition-all">
           <div className="space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Total Sanctioned (All Loans)
+              Total Sanctioned ({borrower.name})
             </span>
             <div className="pt-1">
-              <AmountDisplay amount={65000} privacyMode={privacyMode} size="2xl" />
+              <AmountDisplay amount={totalSanctioned} privacyMode={privacyMode} size="2xl" />
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-slate-500 text-xs">
             <span className="flex items-center space-x-1.5">
               <span className="material-symbols-outlined text-[16px] text-slate-400">account_balance_wallet</span>
-              <span>3 Advances cumulative value</span>
+              <span>{advanceGroups.length} {advanceGroups.length === 1 ? 'Advance' : 'Advances'} • {allInsts.length} Installments</span>
             </span>
             <span className="font-mono text-xs text-slate-800 font-semibold">100% Capitalized</span>
           </div>
@@ -493,18 +676,22 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
               Total Collected to Date
             </span>
             <div className="flex items-baseline space-x-2 pt-1">
-              <AmountDisplay amount={47500} privacyMode={privacyMode} size="2xl" color="text-emerald-700" />
+              <AmountDisplay amount={totalCollectedAll} privacyMode={privacyMode} size="2xl" color="text-emerald-700" />
               <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                73.1% Recovery
+                {recoveryPctAll}% Recovery
               </span>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-slate-500 text-xs">
             <span className="flex items-center space-x-1.5 text-emerald-700 font-medium">
               <span className="material-symbols-outlined text-[16px]">verified</span>
-              <span>20 installments settled</span>
+              <span>
+                {settledCount} settled{partialInsts.length > 0 ? ` + ${partialInsts.length} partial` : ''}
+              </span>
             </span>
-            <span className="font-mono text-xs text-slate-500">Run-rate: Normal</span>
+            <span className="font-mono text-xs text-slate-500">
+              {carryForwardTotal > 0 ? `₹${carryForwardTotal.toLocaleString('en-IN')} carried fwd` : 'Run-rate: Normal'}
+            </span>
           </div>
         </div>
 
@@ -515,25 +702,42 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
               Total Outstanding to Collect
             </span>
             <div className="flex items-baseline space-x-2 pt-1">
-              <AmountDisplay amount={17500} privacyMode={privacyMode} size="2xl" color="text-rose-700" />
+              <AmountDisplay
+                amount={totalOutstanding}
+                privacyMode={privacyMode}
+                size="2xl"
+                color="text-rose-700"
+              />
               <span className="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
-                Active Risk
+                {overdueInsts.length > 0 ? 'Overdue Risk' : carryForwardTotal > 0 ? 'Partial Carry' : 'Active Schedule'}
               </span>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-slate-500 text-xs">
             <span className="flex items-center space-x-1.5 text-rose-600 font-medium">
-              <span className="material-symbols-outlined text-[16px]">warning</span>
-              <span>Includes 1 overdue installment</span>
+              <span className="material-symbols-outlined text-[16px]">
+                {overdueInsts.length > 0 ? 'warning' : 'schedule'}
+              </span>
+              <span>
+                {overdueInsts.length > 0
+                  ? `Includes ${overdueInsts.length} overdue installment${overdueInsts.length > 1 ? 's' : ''}`
+                  : '0 overdue installments'}
+              </span>
             </span>
             <span className="text-xs text-slate-500">
-              <AmountDisplay amount={2500} privacyMode={privacyMode} size="xs" color="text-slate-600" suffix="pending claim" />
+              <AmountDisplay
+                amount={overdueTotal}
+                privacyMode={privacyMode}
+                size="xs"
+                color="text-slate-600"
+                suffix="overdue"
+              />
             </span>
           </div>
         </div>
       </div>
 
-      {/* BREAKDOWN FORMULA BAR (Rich Warm Gold Pill matching screenshot!) */}
+      {/* BREAKDOWN FORMULA BAR (Live Breakdown: Overdue + Next Due + Partial Carry-Forward) */}
       <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center space-x-2 text-slate-900">
           <span className="material-symbols-outlined text-[20px] text-[#9a761e]">functions</span>
@@ -543,27 +747,25 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium">
-            <span className="text-slate-500">ADV-4091:</span>
-            <AmountDisplay amount={2500} privacyMode={privacyMode} size="xs" />
-          </div>
-          <span className="text-slate-400 font-mono text-sm font-bold">+</span>
-          <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium">
-            <span className="text-slate-500">ADV-1021:</span>
-            <AmountDisplay amount={15000} privacyMode={privacyMode} size="xs" />
-          </div>
-          <span className="text-slate-400 font-mono text-sm font-bold">+</span>
-          <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium">
-            <span className="text-slate-500">ADV-2010:</span>
-            <AmountDisplay amount={0} privacyMode={privacyMode} size="xs" />
-          </div>
+          {advanceGroups.map((g, idx) => (
+            <React.Fragment key={g.advanceId}>
+              {idx > 0 && <span className="text-slate-400 font-mono text-sm font-bold">+</span>}
+              <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium">
+                <span className="text-slate-500">{g.advanceId}:</span>
+                <AmountDisplay amount={g.remainingAmount} privacyMode={privacyMode} size="xs" />
+              </div>
+            </React.Fragment>
+          ))}
           <span className="text-slate-400 font-mono text-sm font-bold">=</span>
           <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-lg bg-[#eed885] text-[#0f172a] border border-[#d4af37]/30 text-xs font-bold shadow-xs">
             <span className="uppercase tracking-wider">Total to Collect:</span>
-            <AmountDisplay amount={17500} privacyMode={privacyMode} size="xs" />
+            <AmountDisplay amount={totalOutstanding} privacyMode={privacyMode} size="xs" />
           </div>
         </div>
       </div>
+        </>
+        );
+      })()}
 
       {/* SEARCH & MULTI-FILTER BAR */}
       <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-2xs flex flex-col md:flex-row items-center justify-between gap-4">
@@ -593,6 +795,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
             >
               <option value="all">All Statuses</option>
               <option value="Completed">Completed</option>
+              <option value="Partial">Partial</option>
               <option value="Overdue">Overdue</option>
               <option value="Upcoming">Upcoming</option>
             </select>
@@ -631,17 +834,27 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
             No installments match your search or filter. Try clearing filters.
           </div>
         ) : (
-          filteredGroups.map((group) => (
+          filteredGroups.map((group) => {
+            const isCollapsed = !!collapsedGroups[group.advanceId];
+            return (
             <div
               key={group.advanceId}
               className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden"
             >
-              {/* Header Summary Block */}
-              <div className="p-5 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100">
+              {/* Header Summary Block (Envelope Open / Close) */}
+              <div
+                onClick={() => toggleGroup(group.advanceId)}
+                className="p-5 bg-white hover:bg-slate-50/60 transition-colors cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100"
+              >
                 <div className="space-y-1">
                   <div className="flex items-center space-x-3 flex-wrap">
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#f7f2e2] border border-[#d4af37]/40 text-[#8a6510] shrink-0">
+                      <span className="material-symbols-outlined text-[16px]">
+                        {isCollapsed ? 'mail' : 'drafts'}
+                      </span>
+                    </span>
                     <h2 className="font-serif text-lg font-bold text-slate-900 tracking-tight flex items-baseline gap-1.5 flex-wrap">
-                      <span>Advance {group.advanceId} —</span>
+                      <span>Advance {group.advanceId}</span>
                       <AmountDisplay amount={group.sanctionedAmount} privacyMode={privacyMode} size="base" />
                       <span>Sanctioned</span>
                     </h2>
@@ -683,9 +896,99 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
                       <AmountDisplay amount={group.remainingAmount} privacyMode={privacyMode} size="sm" color={group.remainingAmount > 0 ? 'text-rose-700' : 'text-slate-600'} />
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleGroup(group.advanceId);
+                    }}
+                    aria-expanded={!isCollapsed}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition cursor-pointer shrink-0"
+                  >
+                    <span>{isCollapsed ? 'Open' : 'Close'}</span>
+                    <span
+                      className={`material-symbols-outlined text-[16px] transition-transform duration-200 ${
+                        isCollapsed ? '' : 'rotate-180'
+                      }`}
+                    >
+                      expand_more
+                    </span>
+                  </button>
                 </div>
               </div>
 
+              {/* Combined Overdue + Current Due Banner (Always visible even when table is collapsed) */}
+              {(() => {
+                const overdueInsts = group.installments.filter((i) => i.status === 'Overdue');
+                const upcomingInsts = group.installments.filter((i) => i.status === 'Upcoming');
+                const nextInst = upcomingInsts[0];
+                const carryForward = borrower.carryForwardAmount || 0;
+                if (overdueInsts.length === 0 && carryForward <= 0) return null;
+                const overdueSum = overdueInsts.reduce((s, i) => s + i.amount, 0);
+                const currentDueSum = (nextInst?.amount || 0) + carryForward;
+                const combinedTotal = overdueSum + currentDueSum;
+                const oldestAmt = overdueInsts[0]?.amount || currentDueSum;
+                const duesCount = overdueInsts.length + (nextInst ? 1 : 0);
+                return (
+                  <div className="px-5 py-3 bg-rose-50/80 border-b border-rose-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <span className="material-symbols-outlined text-rose-600 text-lg mt-0.5">warning</span>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-rose-900">
+                            Combined Due Now: {privacyMode ? '••••••' : `₹${combinedTotal.toLocaleString('en-IN')}`}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                            {duesCount} Dues Combined
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-rose-700 mt-0.5">
+                          {overdueSum > 0 ? `₹${overdueSum.toLocaleString('en-IN')} overdue (${overdueInsts.length})` : ''}
+                          {overdueSum > 0 && currentDueSum > 0 ? ' + ' : ''}
+                          {nextInst ? `₹${nextInst.amount.toLocaleString('en-IN')} next due (#${nextInst.installmentNum})` : ''}
+                          {carryForward > 0 ? ` + ₹${carryForward.toLocaleString('en-IN')} carried forward` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettleTarget({
+                          kind: 'loan',
+                          id: borrower.id,
+                          name: borrower.name,
+                          totalAmount: combinedTotal,
+                          oldestAmount: oldestAmt,
+                          duesCount,
+                          breakdownLabel: `Advance ${group.advanceId}: ${overdueInsts.length} overdue + ${nextInst ? `1 current (#${nextInst.installmentNum})` : 'carry-forward'}`,
+                          itemLines: [
+                            ...overdueInsts.map((i) => ({
+                              label: `Installment #${i.installmentNum} (Overdue)`,
+                              amount: i.amount,
+                              date: i.dueDate,
+                            })),
+                            ...(nextInst
+                              ? [
+                                  {
+                                    label: `Installment #${nextInst.installmentNum} (Current Due)`,
+                                    amount: nextInst.amount,
+                                    date: nextInst.dueDate,
+                                  },
+                                ]
+                              : []),
+                          ],
+                        })
+                      }
+                      className="px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                    >
+                      Settle Combined Due
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {!isCollapsed && (
+              <>
               {/* Ledger Table with Warm Sand Table Header */}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
@@ -719,12 +1022,25 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
                           {inst.dueDate}
                         </td>
                         <td className="py-3 px-5">
-                          <AmountDisplay
-                            amount={inst.amount}
-                            privacyMode={privacyMode}
-                            size="xs"
-                            color={inst.status === 'Overdue' ? 'text-rose-700' : 'text-slate-900'}
-                          />
+                          <div className="flex flex-col">
+                            <AmountDisplay
+                              amount={inst.status === 'Partial' && inst.paidAmount !== undefined ? inst.paidAmount : inst.amount}
+                              privacyMode={privacyMode}
+                              size="xs"
+                              color={
+                                inst.status === 'Overdue'
+                                  ? 'text-rose-700'
+                                  : inst.status === 'Partial'
+                                  ? 'text-amber-800'
+                                  : 'text-slate-900'
+                              }
+                            />
+                            {inst.note && (
+                              <span className="text-[10px] text-amber-700 font-medium mt-0.5">
+                                {inst.note}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td
                           className={`py-3 px-5 ${
@@ -746,6 +1062,8 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
                             className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold border ${
                               inst.status === 'Completed'
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : inst.status === 'Partial'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200 font-bold'
                                 : inst.status === 'Overdue'
                                 ? 'bg-rose-50 text-rose-700 border-rose-200 font-bold'
                                 : 'bg-sky-50 text-sky-700 border-sky-200'
@@ -759,8 +1077,11 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
                   </tbody>
                 </table>
               </div>
+              </>
+              )}
             </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -768,7 +1089,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
       <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="text-xs text-slate-500">
           Showing all <span className="font-bold text-slate-900">{totalFilteredCount} installments</span> across{' '}
-          {filteredGroups.length} advances (ADV-4091, ADV-1021, ADV-2010)
+          {filteredGroups.length} {filteredGroups.length === 1 ? 'advance' : 'advances'} ({filteredGroups.map((g) => g.advanceId).join(', ') || 'None'})
         </div>
         <div className="flex items-center space-x-2">
           <button
@@ -790,6 +1111,22 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
           </button>
         </div>
       </div>
+      <CombinedSettleModal
+        target={settleTarget}
+        onClose={() => setSettleTarget(null)}
+        onConfirm={({ mode, paidAmount, remainingCarryForward }) => {
+          if (!settleTarget) return;
+          recordLoanRepayment(settleTarget.id, paidAmount, 'UPI', {
+            mode,
+            totalCombinedDue: settleTarget.totalAmount,
+          });
+          showToast(
+            remainingCarryForward > 0
+              ? `Recorded ₹${paidAmount.toLocaleString('en-IN')}. Remaining ₹${remainingCarryForward.toLocaleString('en-IN')} carried forward to next due.`
+              : `Recorded ₹${paidAmount.toLocaleString('en-IN')} repayment for ${settleTarget.name}.`
+          );
+        }}
+      />
     </div>
   );
 }

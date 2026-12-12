@@ -142,7 +142,7 @@ export const GREETING_SUBTITLES = [
   'Clarity is the ultimate sovereign advantage.',
   'Control your cash flow, command your future.',
   'Wealth is created through focus and preserved through discipline.',
-  'Your ledger is your financial mirror — keep it spotless.',
+  'Your ledger is your financial mirror, keep it spotless.',
   'Sovereign decisions today build generational security tomorrow.',
   'True wealth is having options, autonomy, and quiet peace of mind.',
   'Watch the pennies, steer the assets, build the legacy.',
@@ -233,7 +233,7 @@ export const GREETING_SUBTITLES = [
   'Let your money work twice as hard as you did to earn it.',
   'Freedom is the ultimate ROI.',
   'Stay grounded in reality, ambitious in vision, ruthless in discipline.',
-  'Knowledge compounds just like capital — learn and earn.',
+  'Knowledge compounds just like capital: learn and earn.',
   'Your ledger tells the truth. Listen to it.',
   'Master Today. Command Tomorrow.',
 ];

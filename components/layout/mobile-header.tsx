@@ -24,12 +24,24 @@ export function MobileHeader() {
     <header className="fixed top-0 w-full z-40 bg-[#f7f9fb]/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-slate-200/40 md:hidden">
       <div className="h-16 px-4 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#020b1e] border border-slate-800 overflow-hidden flex items-center justify-center shadow-xs shrink-0">
-            <img src="/brand-logo.png" alt="PR Logo" className="w-full h-full object-cover scale-105" />
+          <div className="w-9 h-9 flex items-center justify-center shrink-0">
+            <img
+              src="/brand-logo-light.png"
+              alt="PR Logo"
+              className="w-9 h-9 object-contain scale-125 block dark:hidden"
+            />
+            <img
+              src="/brand-logo-dark.png"
+              alt="PR Logo"
+              className="w-9 h-9 object-contain scale-125 hidden dark:block"
+            />
           </div>
           <div className="flex flex-col">
-            <span className="font-serif text-xs text-slate-900 tracking-[0.04em] uppercase font-bold">
+            <span className="font-sans text-[12px] text-slate-900 dark:text-white tracking-wide leading-tight uppercase font-bold">
               PERSONAL TRACKER
+            </span>
+            <span className="font-sans text-[9.5px] text-[#b48e28] dark:text-[#f7d046] leading-tight font-semibold">
+              Wealth Command
             </span>
           </div>
         </div>

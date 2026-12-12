@@ -93,7 +93,7 @@ export function PayablesDuesView() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <AppBreadcrumb
-            className="mb-1"
+            className="mb-3"
             segments={[
               { label: 'Overview', tab: 'overview' },
               { label: 'Payables & Dues' },
@@ -102,7 +102,7 @@ export function PayablesDuesView() {
           <h1 className="text-2xl md:text-3xl font-serif font-bold text-slate-900 tracking-tight">
             Payables &amp; Dues
           </h1>
-          <p className="text-xs md:text-sm text-slate-500 mt-1">
+          <p className="text-xs md:text-sm text-slate-500 mt-1.5">
             Track pending invoices, upcoming vendor liabilities, and recurring commitments.
           </p>
         </div>
@@ -123,7 +123,7 @@ export function PayablesDuesView() {
             data-tour="pay-add-btn"
             type="button"
             onClick={() => openModal('due')}
-            className="h-10 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            className="h-10 px-4 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">add</span>
             <span>Add Bill</span>
@@ -255,7 +255,7 @@ export function PayablesDuesView() {
             <button
               type="button"
               onClick={() => openModal('due')}
-              className="h-9 px-3.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm">add</span>
               <span>Add Bill</span>
@@ -504,7 +504,7 @@ export function PayablesDuesView() {
                               <button
                                 type="button"
                                 onClick={() => setSettleModalItem(item)}
-                                className="w-[84px] h-7 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center"
+                                className="w-[84px] h-7 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center"
                               >
                                 Settle Now
                               </button>
@@ -583,17 +583,17 @@ export function PayablesDuesView() {
       {/* Settle / Review Payable Modal */}
       {settleModalItem && (
         <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 flex flex-col gap-4 animate-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl p-6 flex flex-col gap-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#b48e28] border border-amber-200/60 flex items-center justify-center">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#b48e28] border border-amber-200/60 flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-xl">payments</span>
                 </div>
                 <div>
-                  <h3 className="font-serif font-bold text-slate-900 text-base">
+                  <h3 className="font-serif font-medium text-slate-900 text-lg leading-snug">
                     Disburse Liability Settlement
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Review and authorize payment disbursement
                   </p>
                 </div>
@@ -608,23 +608,23 @@ export function PayablesDuesView() {
             </div>
 
             {/* Payable Details Card */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 flex flex-col gap-2.5">
-              <div className="flex items-center justify-between">
+            <div className="bg-[#faf9f6] p-4 rounded-xl border border-slate-200/80 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-4">
                 <span className="text-xs text-slate-500">Beneficiary / Vendor</span>
                 <span className="text-xs font-bold text-slate-900">{settleModalItem.creditorName}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-4">
                 <span className="text-xs text-slate-500">Invoice Note</span>
-                <span className="text-xs text-slate-700">{settleModalItem.invoiceNote}</span>
+                <span className="text-xs text-slate-700 text-right">{settleModalItem.invoiceNote}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-4">
                 <span className="text-xs text-slate-500">Disbursement Route</span>
-                <span className="text-xs font-semibold text-slate-800 flex items-center gap-1">
-                  <span className="material-symbols-outlined text-xs text-slate-500">account_balance</span>
+                <span className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5">
+                  <span className="material-symbols-outlined !text-[13px] leading-none text-slate-500">account_balance</span>
                   <span>{settleModalItem.disbursementRoute || 'Direct Wire'}</span>
                 </span>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
+              <div className="flex items-center justify-between pt-2.5 mt-0.5 border-t border-slate-200/70">
                 <span className="text-xs font-bold text-slate-700">Settlement Amount</span>
                 <AmountDisplay
                   amount={settleModalItem.amount}
@@ -646,10 +646,10 @@ export function PayablesDuesView() {
                     setSettleModalItem(null);
                     showToast(`Removed payable for ${settleModalItem.creditorName}`);
                   }}
-                  className="h-10 px-3 rounded-xl border border-red-200/80 bg-red-50/50 hover:bg-red-100/80 text-red-600 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                  className="h-9 px-3 rounded-xl border border-red-200/80 bg-red-50/50 hover:bg-red-100/80 text-red-600 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
                   title="Delete this payable from ledger"
                 >
-                  <span className="material-symbols-outlined text-sm">delete</span>
+                  <span className="material-symbols-outlined !text-[12px] leading-none">delete</span>
                   <span>Delete Bill</span>
                 </button>
                 <button
@@ -659,10 +659,10 @@ export function PayablesDuesView() {
                     setSettleModalItem(null);
                     setEditingPayable(target);
                   }}
-                  className="h-10 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                  className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
                   title="Edit payable details"
                 >
-                  <span className="material-symbols-outlined text-sm">edit</span>
+                  <span className="material-symbols-outlined !text-[12px] leading-none">edit</span>
                   <span>Edit Bill</span>
                 </button>
               </div>
@@ -672,16 +672,16 @@ export function PayablesDuesView() {
                 <button
                   type="button"
                   onClick={() => setSettleModalItem(null)}
-                  className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer"
+                  className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSettle(settleModalItem)}
-                  className="h-10 px-4.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="h-9 px-4 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 text-xs font-bold shadow-xs hover:shadow transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-base">check_circle</span>
+                  <span className="material-symbols-outlined !text-[14px] leading-none">check_circle</span>
                   <span>Authorize &amp; Settle</span>
                 </button>
               </div>

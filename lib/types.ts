@@ -68,6 +68,13 @@ export interface LoanAdvance {
   issueAmount: number;
   outstandingTotal: number;
   total: number;
+  tenureMonths?: number;
+  overdueCount?: number;
+  carryForwardAmount?: number;
+  repayments?: LoanRepayment[];
+  originBorrowerId?: string;
+  originBorrowerName?: string;
+  mergedAt?: string;
 }
 
 export interface LoanRepayment {
@@ -79,7 +86,10 @@ export interface LoanRepayment {
   paymentDate?: string;
   method?: string;
   referenceId?: string;
-  status: 'Completed' | 'Overdue' | 'Upcoming';
+  status: 'Completed' | 'Partial' | 'Overdue' | 'Upcoming';
+  paidAmount?: number;
+  carryForwardAmount?: number;
+  note?: string;
 }
 
 export interface LoanDocument {
@@ -113,6 +123,10 @@ export interface BorrowerLoan {
   termLabel: string;
   nextDueDate: string;
   nextDueAmount: number;
+  repaymentMode?: 'equal_installments' | 'interest_only_bullet';
+  overdueAmount?: number;
+  overdueCount?: number;
+  carryForwardAmount?: number;
   dueCountdownText: string;
   dueCountdownType: 'critical' | 'warning' | 'normal';
   receivedAmount: number;
@@ -136,6 +150,30 @@ export interface BorrowerLoan {
   advances?: LoanAdvance[];
   repayments?: LoanRepayment[];
   documents?: LoanDocument[];
+  mergedIntoBorrowerId?: string;
+  mergedAt?: string;
+}
+
+export interface MergeAuditEntry {
+  id: string;
+  action: 'MERGE' | 'UNMERGE';
+  primaryBorrowerId: string;
+  primaryName: string;
+  secondaryBorrowerId: string;
+  secondaryName: string;
+  advanceCodes: string[];
+  amountMoved: number;
+  beforeBalance: number;
+  afterBalance: number;
+  isActiveMerge: boolean;
+  createdAt: string;
+}
+
+export interface LoanModalPrefill {
+  borrowerId?: string;
+  borrowerName?: string;
+  borrowerPhone?: string;
+  lockToExisting?: boolean;
 }
 
 export interface AssetHolding {
@@ -178,4 +216,29 @@ export interface UserProfile {
   code: string;
   avatarUrl: string;
   email?: string;
+}
+
+export type NoteCategory = 'general' | 'loan_followup' | 'bill_tax' | 'asset';
+export type NoteLinkedEntityType = 'borrower' | 'payable' | 'expense' | 'asset';
+
+export type NoteAlertType = 'recurring' | 'selected_date';
+export type NoteAlertFrequency = 'daily' | 'weekly' | 'monthly';
+
+export interface NoteItem {
+  id: string;
+  title: string;
+  content: string;
+  category: NoteCategory;
+  isPinned: boolean;
+  isAlertOn: boolean;
+  alertType?: NoteAlertType;
+  alertFrequency?: NoteAlertFrequency;
+  alertDate?: string;
+  isArchived: boolean;
+  dueDate?: string;
+  linkedEntityType?: NoteLinkedEntityType;
+  linkedEntityId?: string;
+  linkedEntityLabel?: string;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -55,14 +55,14 @@ export function CommandStrip() {
           {/* Golden Primary Action */}
           <button
             onClick={() => openModal('expense')}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold shadow-xs hover:shadow active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold shadow-xs hover:shadow active:scale-95 transition-all shrink-0 cursor-pointer"
             type="button"
           >
             <span
               className="material-symbols-outlined text-lg leading-none"
               style={{ fontVariationSettings: "'FILL' 1" }}
             >
-              add_circle
+              add
             </span>
             <span className="font-title-md text-sm font-bold tracking-tight">+ Add Transaction</span>
           </button>
@@ -122,7 +122,7 @@ export function CommandStrip() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-col">
             <AppBreadcrumb
-              className="mb-1"
+              className="mb-3"
               segments={[
                 { label: 'Personal Wealth Command' },
                 { label: 'Overview & Net Worth' },
@@ -156,7 +156,7 @@ export function CommandStrip() {
 
             <button
               onClick={() => openModal('loan')}
-              className="group relative px-4 py-2 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold shadow-xs hover:shadow transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
+              className="group relative px-4 py-2 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold shadow-xs hover:shadow transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
               type="button"
             >
               <span className="material-symbols-outlined text-xl">handshake</span>

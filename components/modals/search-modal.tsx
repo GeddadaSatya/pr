@@ -1,289 +1,469 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useFinance } from '@/components/context/finance-context';
 import { AmountDisplay } from '@/components/ui/amount-display';
+
+type SearchFilter = 'all' | 'expenses' | 'payables' | 'loans' | 'assets' | 'notes';
+
+interface UnifiedSearchItem {
+  id: string;
+  group: Exclude<SearchFilter, 'all'>;
+  title: string;
+  subtitle: string;
+  amount?: number;
+  icon: string;
+  initials?: string;
+  iconBgClass: string;
+  targetTab: string;
+}
+
+const FILTER_TABS: { id: SearchFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'expenses', label: 'Expenses' },
+  { id: 'payables', label: 'Payables' },
+  { id: 'loans', label: 'Loans' },
+  { id: 'assets', label: 'Assets' },
+  { id: 'notes', label: 'Notes' },
+];
 
 export function SearchModal() {
   const {
     isSearchModalOpen,
+    openSearchModal,
     closeSearchModal,
     expenses,
     payables,
     borrowers,
     assets,
+    notes,
     setActiveTab,
     privacyMode,
   } = useFinance();
 
   const [query, setQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<SearchFilter>('all');
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input on open
+  // Focus input on open & reset state on close
   useEffect(() => {
     if (isSearchModalOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setSelectedIndex(0);
+      setTimeout(() => inputRef.current?.focus(), 40);
     } else {
       setQuery('');
+      setActiveFilter('all');
+      setSelectedIndex(0);
     }
   }, [isSearchModalOpen]);
 
-  // Global Ctrl+K shortcut
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        if (isSearchModalOpen) {
-          closeSearchModal();
-        }
-      }
-      if (e.key === 'Escape' && isSearchModalOpen) {
-        closeSearchModal();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSearchModalOpen, closeSearchModal]);
-
-  if (!isSearchModalOpen) return null;
+  const handleSelect = useCallback(
+    (tab: string) => {
+      closeSearchModal();
+      setActiveTab(tab);
+    },
+    [closeSearchModal, setActiveTab]
+  );
 
   const q = query.trim().toLowerCase();
 
-  const matchedExpenses = q
-    ? expenses
-        .filter(
-          (e) =>
-            e.title.toLowerCase().includes(q) ||
-            e.category.toLowerCase().includes(q) ||
-            (e.subtitle && e.subtitle.toLowerCase().includes(q))
-        )
-        .slice(0, 4)
-    : [];
+  // Build unified results list (Quick Jump when query is empty, filtered matches when typing)
+  const visibleItems = useMemo<UnifiedSearchItem[]>(() => {
+    const items: UnifiedSearchItem[] = [];
 
-  const matchedPayables = q
-    ? payables
-        .filter(
-          (p) =>
-            p.creditorName.toLowerCase().includes(q) ||
-            (p.category && p.category.toLowerCase().includes(q)) ||
-            p.invoiceNote.toLowerCase().includes(q)
-        )
-        .slice(0, 3)
-    : [];
+    const includeExpenses = activeFilter === 'all' || activeFilter === 'expenses';
+    const includePayables = activeFilter === 'all' || activeFilter === 'payables';
+    const includeLoans = activeFilter === 'all' || activeFilter === 'loans';
+    const includeAssets = activeFilter === 'all' || activeFilter === 'assets';
+    const includeNotes = activeFilter === 'all' || activeFilter === 'notes';
 
-  const matchedBorrowers = q
-    ? borrowers
-        .filter(
-          (b) =>
-            b.name.toLowerCase().includes(q) ||
-            (b.phone && b.phone.toLowerCase().includes(q)) ||
-            (b.contractType && b.contractType.toLowerCase().includes(q))
-        )
-        .slice(0, 3)
-    : [];
+    if (!q) {
+      if (includeAssets && assets.length > 0) {
+        const a = assets[0];
+        items.push({
+          id: `qj-asset-${a.id}`,
+          group: 'assets',
+          title: a.name,
+          subtitle: `Total Assets & Holdings • ${a.liquidityTier}`,
+          amount: a.valuation,
+          icon: 'account_balance_wallet',
+          iconBgClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/70',
+          targetTab: 'assets',
+        });
+      }
+      if (includeLoans && borrowers.length > 0) {
+        const b = borrowers[0];
+        items.push({
+          id: `qj-loan-${b.id}`,
+          group: 'loans',
+          title: `${b.name}: Lending Ledger`,
+          subtitle: `Loans & Interest Ledger • ${b.interestRate}% ${b.interestRatePeriod || 'p.a.'}`,
+          amount: b.principalAmount,
+          icon: 'person',
+          initials: b.initials,
+          iconBgClass: 'bg-[#fdf8ea] text-[#9a7611] border border-[#d4af37]/40',
+          targetTab: 'lending',
+        });
+      }
+      if (includePayables && payables.length > 0) {
+        const p = payables[0];
+        items.push({
+          id: `qj-pay-${p.id}`,
+          group: 'payables',
+          title: p.creditorName,
+          subtitle: `Payables & Dues • Due ${p.dueDate}`,
+          amount: p.amount,
+          icon: 'description',
+          iconBgClass: 'bg-amber-50 text-[#b45309] border border-amber-200/80',
+          targetTab: 'payables',
+        });
+      }
+      if (includeExpenses && expenses.length > 0) {
+        const e = expenses[0];
+        items.push({
+          id: `qj-exp-${e.id}`,
+          group: 'expenses',
+          title: e.title,
+          subtitle: `Expense Notebook • ${e.category} • ${e.paidWith}`,
+          amount: e.amount,
+          icon: 'menu_book',
+          iconBgClass: 'bg-slate-100 text-slate-700 border border-slate-200',
+          targetTab: 'expenses',
+        });
+      }
+      if (includeNotes && notes.length > 0) {
+        const n = notes.find((x) => !x.isArchived) || notes[0];
+        if (n) {
+          items.push({
+            id: `qj-note-${n.id}`,
+            group: 'notes',
+            title: n.title,
+            subtitle: `Notes & Memos • ${n.linkedEntityLabel || 'Pinned Memo'}`,
+            icon: 'sticky_note_2',
+            iconBgClass: 'bg-amber-50 text-[#9a7611] border border-amber-200/80',
+            targetTab: 'notes',
+          });
+        }
+      }
+      return items;
+    }
 
-  const matchedAssets = q
-    ? assets
+    if (includeAssets) {
+      assets
         .filter(
           (a) =>
             a.name.toLowerCase().includes(q) ||
             a.category.toLowerCase().includes(q) ||
             a.institution.toLowerCase().includes(q)
         )
-        .slice(0, 3)
-    : [];
+        .slice(0, activeFilter === 'assets' ? 8 : 3)
+        .forEach((a) =>
+          items.push({
+            id: `asset-${a.id}`,
+            group: 'assets',
+            title: a.name,
+            subtitle: `Total Assets & Holdings • ${a.institution} • ${a.liquidityTier}`,
+            amount: a.valuation,
+            icon: 'account_balance_wallet',
+            iconBgClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/70',
+            targetTab: 'assets',
+          })
+        );
+    }
 
-  const totalMatches =
-    matchedExpenses.length + matchedPayables.length + matchedBorrowers.length + matchedAssets.length;
+    if (includeLoans) {
+      borrowers
+        .filter(
+          (b) =>
+            b.name.toLowerCase().includes(q) ||
+            (b.phone && b.phone.toLowerCase().includes(q)) ||
+            (b.contractType && b.contractType.toLowerCase().includes(q))
+        )
+        .slice(0, activeFilter === 'loans' ? 8 : 3)
+        .forEach((b) =>
+          items.push({
+            id: `loan-${b.id}`,
+            group: 'loans',
+            title: `${b.name}: Lending Ledger`,
+            subtitle: `Loans & Interest Ledger • ${b.contractType || 'Active Loan'}`,
+            amount: b.principalAmount,
+            icon: 'person',
+            initials: b.initials,
+            iconBgClass: 'bg-[#fdf8ea] text-[#9a7611] border border-[#d4af37]/40',
+            targetTab: 'lending',
+          })
+        );
+    }
 
-  const handleSelect = (tab: string) => {
-    closeSearchModal();
-    setActiveTab(tab);
-  };
+    if (includePayables) {
+      payables
+        .filter(
+          (p) =>
+            p.creditorName.toLowerCase().includes(q) ||
+            (p.category && p.category.toLowerCase().includes(q)) ||
+            p.invoiceNote.toLowerCase().includes(q)
+        )
+        .slice(0, activeFilter === 'payables' ? 8 : 3)
+        .forEach((p) =>
+          items.push({
+            id: `pay-${p.id}`,
+            group: 'payables',
+            title: p.creditorName,
+            subtitle: `Payables & Dues • ${p.invoiceNote} • Due ${p.dueDate}`,
+            amount: p.amount,
+            icon: 'description',
+            iconBgClass: 'bg-amber-50 text-[#b45309] border border-amber-200/80',
+            targetTab: 'payables',
+          })
+        );
+    }
+
+    if (includeExpenses) {
+      expenses
+        .filter(
+          (e) =>
+            e.title.toLowerCase().includes(q) ||
+            e.category.toLowerCase().includes(q) ||
+            (e.subtitle && e.subtitle.toLowerCase().includes(q))
+        )
+        .slice(0, activeFilter === 'expenses' ? 8 : 4)
+        .forEach((e) =>
+          items.push({
+            id: `exp-${e.id}`,
+            group: 'expenses',
+            title: e.title,
+            subtitle: `Expense Notebook • ${e.category} • ${e.paidWith}`,
+            amount: e.amount,
+            icon: 'menu_book',
+            iconBgClass: 'bg-slate-100 text-slate-700 border border-slate-200',
+            targetTab: 'expenses',
+          })
+        );
+    }
+
+    if (includeNotes) {
+      notes
+        .filter(
+          (n) =>
+            !n.isArchived &&
+            (n.title.toLowerCase().includes(q) ||
+              n.content.toLowerCase().includes(q) ||
+              (n.linkedEntityLabel && n.linkedEntityLabel.toLowerCase().includes(q)))
+        )
+        .slice(0, activeFilter === 'notes' ? 8 : 3)
+        .forEach((n) =>
+          items.push({
+            id: `note-${n.id}`,
+            group: 'notes',
+            title: n.title,
+            subtitle: `Notes & Memos • ${n.linkedEntityLabel || n.content.slice(0, 48)}`,
+            icon: 'sticky_note_2',
+            iconBgClass: 'bg-amber-50 text-[#9a7611] border border-amber-200/80',
+            targetTab: 'notes',
+          })
+        );
+    }
+
+    return items;
+  }, [q, activeFilter, assets, borrowers, payables, expenses, notes]);
+
+  // Reset highlighted row when results change
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [q, activeFilter]);
+
+  // Global Ctrl+K + Arrow/Enter/Escape keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (isSearchModalOpen) closeSearchModal();
+        else openSearchModal();
+        return;
+      }
+
+      if (!isSearchModalOpen) return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSearchModal();
+      } else if (e.key === 'ArrowDown' && visibleItems.length > 0) {
+        e.preventDefault();
+        setSelectedIndex((prev) => (prev + 1) % visibleItems.length);
+      } else if (e.key === 'ArrowUp' && visibleItems.length > 0) {
+        e.preventDefault();
+        setSelectedIndex((prev) => (prev - 1 + visibleItems.length) % visibleItems.length);
+      } else if (e.key === 'Enter' && visibleItems[selectedIndex]) {
+        e.preventDefault();
+        handleSelect(visibleItems[selectedIndex].targetTab);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSearchModalOpen, openSearchModal, closeSearchModal, visibleItems, selectedIndex, handleSelect]);
+
+  if (!isSearchModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-60 bg-slate-950/40 backdrop-blur-xs flex items-start justify-center pt-16 md:pt-24 p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-60 bg-slate-950/45 backdrop-blur-sm flex items-start justify-center pt-14 md:pt-20 p-4 animate-in fade-in duration-150">
+      <div className="fixed inset-0" onClick={closeSearchModal} />
+
       <div
-        className="fixed inset-0"
-        onClick={closeSearchModal}
-      />
-      <div id="search-dialog-card" className="relative w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col z-10 animate-in zoom-in-95 duration-150">
-        {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3.5 border-b border-slate-200 gap-3">
-          <span className="material-symbols-outlined text-slate-400 text-xl">search</span>
+        id="search-dialog-card"
+        className="relative w-full max-w-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-[0_24px_64px_rgba(15,23,42,0.22)] overflow-hidden flex flex-col z-10 animate-in zoom-in-95 duration-150"
+      >
+        {/* Top Search Bar */}
+        <div className="flex items-center px-4 sm:px-5 py-3.5 border-b border-slate-200/80 gap-3">
+          <span className="material-symbols-outlined text-[#b48e28] text-xl shrink-0">search</span>
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search transactions, bills, loans, borrowers, assets..."
+            placeholder="Search transactions, bills, loans, borrowers, assets, or notes..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none placeholder:text-slate-400"
+            className="flex-1 bg-transparent text-sm font-medium text-slate-900 focus:outline-none placeholder:text-slate-400"
           />
           {query && (
             <button
+              type="button"
               onClick={() => setQuery('')}
-              className="text-xs text-slate-400 hover:text-slate-700 cursor-pointer"
+              className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-600 cursor-pointer"
             >
               Clear
             </button>
           )}
-          <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-slate-400 bg-slate-100 border border-slate-200 rounded">
+          <kbd
+            onClick={closeSearchModal}
+            className="px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 border border-slate-200 rounded-md cursor-pointer hover:bg-slate-200"
+          >
             ESC
           </kbd>
         </div>
 
-        {/* Results Body */}
-        <div className="max-h-96 overflow-y-auto p-3 flex flex-col gap-3">
-          {!q ? (
-            <div className="py-8 text-center text-slate-400 flex flex-col items-center gap-1.5">
-              <span className="material-symbols-outlined text-3xl text-slate-300">manage_search</span>
-              <p className="text-xs font-medium text-slate-500">Type any query to search across the entire application</p>
-              <div className="flex items-center gap-2 mt-2">
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] text-slate-600">Expenses</span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] text-slate-600">Payables</span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] text-slate-600">Loans</span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] text-slate-600">Assets</span>
-              </div>
-            </div>
-          ) : totalMatches === 0 ? (
-            <div className="py-8 text-center text-slate-400 flex flex-col items-center gap-1">
-              <span className="material-symbols-outlined text-2xl text-slate-300">search_off</span>
-              <p className="text-xs font-semibold text-slate-600">No results found for &ldquo;{query}&rdquo;</p>
-              <span className="text-[11px] text-slate-400">Try searching for &quot;Flight&quot;, &quot;Priya&quot;, &quot;Marcus&quot;, or &quot;HDFC&quot;</span>
+        {/* Filter Chips Row */}
+        <div className="px-4 sm:px-5 py-2.5 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">
+            Filter:
+          </span>
+          {FILTER_TABS.map((tab) => {
+            const isActive = activeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveFilter(tab.id)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                  isActive
+                    ? 'bg-[#fdf8ea] text-[#9a7611] border border-[#d4af37]/60 shadow-2xs'
+                    : 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Results Header */}
+        <div className="px-4 sm:px-5 pt-3 pb-1 flex items-center justify-between">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {q ? 'Matching Results' : 'Quick Jump & Recent'}
+          </span>
+          <span className="text-[11px] font-medium text-slate-400">
+            {visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'}
+          </span>
+        </div>
+
+        {/* Results List */}
+        <div className="max-h-88 overflow-y-auto px-3 pb-3 pt-1 flex flex-col gap-1">
+          {visibleItems.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 flex flex-col items-center gap-1.5">
+              <span className="material-symbols-outlined text-3xl text-slate-300">search_off</span>
+              <p className="text-xs font-semibold text-slate-600">
+                {q ? `No results found for "${query}"` : 'No recent records in this category yet'}
+              </p>
+              <span className="text-[11px] text-slate-400">
+                Try switching filters or searching by borrower, bill, asset, or memo.
+              </span>
             </div>
           ) : (
-            <>
-              {/* Expenses */}
-              {matchedExpenses.length > 0 && (
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider px-2 block mb-1">
-                    Expenses ({matchedExpenses.length})
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    {matchedExpenses.map((exp) => (
-                      <button
-                        key={exp.id}
-                        type="button"
-                        data-search-result
-                        onClick={() => handleSelect('expenses')}
-                        className="w-full text-left flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
-                            <span className="material-symbols-outlined text-sm">receipt</span>
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-xs font-semibold text-slate-900">{exp.title}</span>
-                            <span className="text-[10px] text-slate-500">{exp.category} • {exp.paidWith}</span>
-                          </div>
-                        </div>
-                        <AmountDisplay amount={exp.amount} privacyMode={privacyMode} size="sm" weight="semibold" />
-                      </button>
-                    ))}
+            visibleItems.map((item, idx) => {
+              const isSelected = idx === selectedIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-search-result
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  onClick={() => handleSelect(item.targetTab)}
+                  className={`w-full text-left flex items-center justify-between px-3 py-2.5 rounded-xl transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-amber-50/70 ring-1 ring-[#d4af37]/40'
+                      : 'hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.iconBgClass}`}
+                    >
+                      {item.initials ? (
+                        <span className="text-xs font-bold">{item.initials}</span>
+                      ) : (
+                        <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                      )}
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-[13px] font-semibold text-slate-900 truncate">
+                        {item.title}
+                      </span>
+                      <span className="text-[11px] text-slate-500 truncate">
+                        {item.subtitle}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              )}
 
-              {/* Payables */}
-              {matchedPayables.length > 0 && (
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider px-2 block mb-1">
-                    Payables &amp; Dues ({matchedPayables.length})
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    {matchedPayables.map((pay) => (
-                      <button
-                        key={pay.id}
-                        type="button"
-                        data-search-result
-                        onClick={() => handleSelect('payables')}
-                        className="w-full text-left flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-red-50 text-red-700 flex items-center justify-center">
-                            <span className="material-symbols-outlined text-sm">alarm_add</span>
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-xs font-semibold text-slate-900">{pay.creditorName}</span>
-                            <span className="text-[10px] text-slate-500">{pay.invoiceNote} • Due {pay.dueDate}</span>
-                          </div>
-                        </div>
-                        <AmountDisplay amount={pay.amount} privacyMode={privacyMode} size="sm" weight="semibold" />
-                      </button>
-                    ))}
+                  <div className="flex items-center gap-2 shrink-0 pl-3">
+                    {item.amount !== undefined && (
+                      <AmountDisplay
+                        amount={item.amount}
+                        privacyMode={privacyMode}
+                        size="sm"
+                        weight="semibold"
+                      />
+                    )}
+                    <span className="material-symbols-outlined text-base text-slate-400">
+                      chevron_right
+                    </span>
                   </div>
-                </div>
-              )}
-
-              {/* Borrowers & Loans */}
-              {matchedBorrowers.length > 0 && (
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider px-2 block mb-1">
-                    Loans &amp; Borrowers ({matchedBorrowers.length})
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    {matchedBorrowers.map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        data-search-result
-                        onClick={() => handleSelect('lending')}
-                        className="w-full text-left flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-[#fdf8ea] text-[#9a761e] border border-[#d4af37]/30 flex items-center justify-center font-bold text-xs">
-                            {b.initials}
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-xs font-semibold text-slate-900">{b.name}</span>
-                            <span className="text-[10px] text-slate-500">{b.contractType} • {b.phone}</span>
-                          </div>
-                        </div>
-                        <AmountDisplay amount={b.principalAmount} privacyMode={privacyMode} size="sm" weight="semibold" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Assets & Holdings */}
-              {matchedAssets.length > 0 && (
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider px-2 block mb-1">
-                    Assets &amp; Holdings ({matchedAssets.length})
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    {matchedAssets.map((asset) => (
-                      <div
-                        key={asset.id}
-                        onClick={() => handleSelect('assets')}
-                        className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-800 flex items-center justify-center">
-                            <span className="material-symbols-outlined text-sm">account_balance_wallet</span>
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-xs font-semibold text-slate-900">{asset.name}</span>
-                            <span className="text-[10px] text-slate-500">{asset.institution} • {asset.category}</span>
-                          </div>
-                        </div>
-                        <AmountDisplay amount={asset.valuation} privacyMode={privacyMode} size="sm" weight="semibold" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
+                </button>
+              );
+            })
           )}
         </div>
 
-        {/* Footer Navigation Hints */}
-        <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Click on any result to jump to that screen</span>
-          <div className="flex items-center gap-2">
+        {/* Footer Hints */}
+        <div className="px-4 sm:px-5 py-2.5 bg-slate-50/90 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-600">
+                ↑↓
+              </kbd>
+              <span>Navigate</span>
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-600">
+                ↵
+              </kbd>
+              <span>Open</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
             <span>Shortcut:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]">Ctrl+K</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-700 font-semibold">
+              Ctrl+K
+            </kbd>
           </div>
         </div>
       </div>

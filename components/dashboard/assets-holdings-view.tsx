@@ -81,7 +81,7 @@ export function AssetsHoldingsView() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <AppBreadcrumb
-            className="mb-1"
+            className="mb-3"
             segments={[
               { label: 'Overview', tab: 'overview' },
               { label: 'Total Assets & Holdings' },
@@ -90,7 +90,7 @@ export function AssetsHoldingsView() {
           <h1 className="text-2xl md:text-3xl font-serif font-bold text-slate-900 tracking-tight">
             Total Assets &amp; Holdings
           </h1>
-          <p className="text-xs md:text-sm text-slate-500 mt-1">
+          <p className="text-xs md:text-sm text-slate-500 mt-1.5">
             Sovereign asset register, diversified holdings, bullion vaults, and income-generating capital.
           </p>
         </div>
@@ -99,9 +99,9 @@ export function AssetsHoldingsView() {
           data-tour="assets-add-btn"
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="h-10 px-4 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-[#0f172a] border border-[#d4af37]/30 text-xs md:text-sm font-bold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer self-start sm:self-auto"
+          className="h-10 px-4 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 text-xs md:text-sm font-bold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer self-start sm:self-auto"
         >
-          <span className="material-symbols-outlined text-base">add_circle</span>
+          <span className="material-symbols-outlined text-[18px] leading-none">add</span>
           <span>Register New Asset</span>
         </button>
       </div>
@@ -250,7 +250,7 @@ export function AssetsHoldingsView() {
             placeholder="Search holdings, accounts, or custodians..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-9 w-full bg-[#f8fafc] border border-slate-200 pl-8 pr-3 rounded-xl text-xs text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
+            className="h-9 w-full bg-[#faf9f6] border border-slate-200 pl-8 pr-3 rounded-xl text-xs text-[#0f172a] focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
           />
         </div>
 
@@ -301,7 +301,7 @@ export function AssetsHoldingsView() {
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm">add</span>
               <span>Add First Asset</span>
@@ -348,7 +348,7 @@ export function AssetsHoldingsView() {
                 </div>
 
                 {asset.notes && (
-                  <p className="text-[11px] text-slate-500 mt-2 line-clamp-2 leading-relaxed bg-[#f8fafc] p-2 rounded-lg border border-slate-100">
+                  <p className="text-[11px] text-slate-500 mt-2 line-clamp-2 leading-relaxed bg-[#faf9f6] p-2 rounded-lg border border-slate-100">
                     {asset.notes}
                   </p>
                 )}
@@ -356,24 +356,25 @@ export function AssetsHoldingsView() {
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span className="text-[10px] text-slate-400 font-mono">{asset.accountRef}</span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => setEditingAsset(asset)}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#9a761e] hover:text-[#78570f] cursor-pointer"
                     title={`Edit ${asset.name} details & valuation`}
                   >
-                    <span className="material-symbols-outlined text-sm">edit</span>
+                    <span className="material-symbols-outlined !text-[11px] leading-none">edit</span>
                     <span>Edit Asset</span>
                   </button>
                   <span className="text-slate-300">•</span>
                   <button
                     type="button"
                     onClick={() => deleteAsset(asset.id)}
-                    className="text-xs text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
                     title="Remove Asset"
                   >
-                    Delete
+                    <span className="material-symbols-outlined !text-[11px] leading-none">delete</span>
+                    <span>Delete</span>
                   </button>
                 </div>
               </div>
@@ -516,7 +517,7 @@ export function AssetsHoldingsView() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs cursor-pointer"
                 >
                   Register Asset
                 </button>

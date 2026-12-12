@@ -61,33 +61,33 @@ export function Header() {
         isCollapsed ? 'left-20' : 'left-[273px]'
       }`}
     >
-      <div className="w-[80%] mx-auto h-16 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          {/* Left spacing/slot */}
+      <div className="w-[80%] mx-auto h-16 flex items-center justify-between gap-4">
+        <div className="flex items-center flex-1 max-w-md">
+          <button
+            aria-label="Search"
+            onClick={openSearchModal}
+            title="Search (Ctrl+K)"
+            type="button"
+            className="w-full h-9 px-3 rounded-lg bg-[#faf9f6] border border-slate-200/80 flex items-center gap-2 text-left text-[13px] text-slate-500 hover:border-slate-300 hover:text-slate-700 transition-all cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[18px] text-slate-400">search</span>
+            <span className="truncate">Search ledgers, borrowers, or invoices...</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-6">
-          {/* Search & Notifications */}
+        <div className="flex items-center gap-5">
+          {/* Notifications, Theme & Privacy */}
           <div className="flex items-center gap-2">
-            <button
-              aria-label="Search"
-              onClick={openSearchModal}
-              title="Search (Ctrl+K)"
-              className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all cursor-pointer"
-              type="button"
-            >
-              <span className="material-symbols-outlined text-xl">search</span>
-            </button>
             <button
               aria-label="Notifications"
               onClick={openNotificationsDrawer}
               title="Notifications & Activity"
-              className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all relative cursor-pointer"
+              className="w-9 h-9 rounded-lg bg-[#faf9f6] border border-slate-200/80 flex items-center justify-center text-slate-600 hover:bg-[#f6f4ee] hover:text-slate-900 transition-all relative cursor-pointer"
               type="button"
             >
               <span className="material-symbols-outlined text-xl">notifications</span>
               {mounted && unreadNotificationsCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-slate-950 text-white font-extrabold text-[9px] flex items-center justify-center ring-2 ring-white shadow-xs pointer-events-none">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#f7d046] text-slate-950 font-extrabold text-[9px] flex items-center justify-center ring-2 ring-white shadow-xs pointer-events-none">
                   {unreadNotificationsCount}
                 </span>
               )}
@@ -95,7 +95,7 @@ export function Header() {
             {/* Theme Toggle (Light / Dark) */}
             <button
               onClick={toggleTheme}
-              className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all cursor-pointer shadow-xs"
+              className="w-9 h-9 rounded-lg bg-[#faf9f6] border border-slate-200/80 flex items-center justify-center text-slate-600 hover:bg-[#f6f4ee] hover:text-slate-900 transition-all cursor-pointer"
               title={mounted && resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label="Toggle Dark Mode"
               type="button"
@@ -108,10 +108,10 @@ export function Header() {
             <button
               data-tour="header-privacy-eye"
               onClick={requestRevealPrivacy}
-              className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+              className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
                 privacyMode
                   ? 'bg-amber-50 border-amber-300 text-[#b48e28]'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  : 'bg-[#faf9f6] border-slate-200/80 text-slate-600 hover:bg-[#f6f4ee] hover:text-slate-900'
               }`}
               title={privacyMode ? "Privacy Mode: Values Hidden (Click to enter password and reveal)" : "Privacy Mode: Values Visible (Click to hide)"}
               aria-label="Toggle Privacy Mode"

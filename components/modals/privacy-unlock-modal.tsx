@@ -139,27 +139,27 @@ export function PrivacyUnlockModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-2xl flex flex-col gap-4 relative animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="w-full max-w-[380px] bg-white border border-slate-200/80 rounded-2xl p-6 shadow-2xl flex flex-col gap-4 relative animate-in zoom-in-95 duration-200">
         
         {/* Modal Header */}
-        <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+        <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#fef9e7] border border-[#d4af37]/40 flex items-center justify-center text-[#b48e28] shrink-0 shadow-2xs">
+            <div className="w-10 h-10 rounded-xl bg-[#fef9e7] border border-[#d4af37]/35 flex items-center justify-center text-[#b48e28] shrink-0">
               <span className="material-symbols-outlined text-xl">
                 {step === 'unlock' ? 'lock' : step === 'verify-password' ? 'shield_person' : 'dialpad'}
               </span>
             </div>
             <div>
-              <h2 className="font-serif text-lg font-bold text-slate-900 leading-tight">
+              <h2 className="font-sans text-[15px] font-bold text-slate-900 leading-tight">
                 {step === 'unlock' && 'Unlock Privacy Mode'}
                 {step === 'verify-password' && 'Confirm Account Password'}
                 {step === 'set-pin' && (privacyPin ? 'Change Custom PIN' : 'Set Custom PIN')}
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[11.5px] text-slate-500 mt-0.5">
                 {step === 'unlock' && (
                   isDemoSession
-                    ? (privacyPin ? "Enter default PIN '12345' or your custom PIN to reveal values" : "Enter default PIN '12345' to reveal values")
+                    ? 'Enter your 5-digit PIN to reveal masked balances'
                     : (privacyPin ? 'Enter account password or custom PIN' : 'Enter account password to reveal values')
                 )}
                 {step === 'verify-password' && (isDemoSession ? "Enter '12345' (or custom PIN) to authorize PIN setup" : 'Verify account password to authorize PIN setup')}
@@ -170,7 +170,7 @@ export function PrivacyUnlockModal() {
 
           <button
             onClick={closePrivacyModal}
-            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             type="button"
             aria-label="Close dialog"
           >
@@ -200,7 +200,7 @@ export function PrivacyUnlockModal() {
             <div>
               <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
                 {isDemoSession
-                  ? (privacyPin ? 'Demo PIN or Custom PIN' : 'Demo PIN')
+                  ? 'AUTHORIZATION PIN'
                   : (privacyPin ? 'Account Password or PIN' : 'Account Password')}
               </label>
               <div className="relative flex items-center">
@@ -217,10 +217,10 @@ export function PrivacyUnlockModal() {
                   }}
                   placeholder={
                     isDemoSession
-                      ? (privacyPin ? "Enter '12345' or custom PIN" : "Enter '12345' (or click Default below)")
+                      ? 'Enter PIN (default: 12345)'
                       : (privacyPin ? 'Enter account password or PIN' : 'Enter account password')
                   }
-                  className="w-full h-11 pl-12 pr-11 text-xs md:text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40 focus:border-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                  className="w-full h-11 pl-11 pr-11 text-xs md:text-sm bg-[#faf9f6] border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f7d046]/50 focus:border-[#f7d046] focus:bg-white transition-all"
                 />
                 <button
                   type="button"
@@ -236,40 +236,7 @@ export function PrivacyUnlockModal() {
               </div>
             </div>
 
-            <div className="text-[11px] text-slate-500 flex items-center justify-between gap-2 flex-wrap">
-              {isDemoSession ? (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-slate-500 font-medium">Default:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPassword('12345');
-                      if (error) setError(null);
-                      unlockInputRef.current?.focus();
-                    }}
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-900 font-mono font-bold text-xs border border-amber-300 hover:bg-amber-100 active:scale-95 transition-all cursor-pointer shadow-2xs"
-                    title="Click to auto-fill default PIN 12345"
-                  >
-                    12345
-                  </button>
-                  {privacyPin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPassword(privacyPin);
-                        if (error) setError(null);
-                        unlockInputRef.current?.focus();
-                      }}
-                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-mono font-bold text-xs border border-emerald-300 hover:bg-emerald-100 active:scale-95 transition-all cursor-pointer shadow-2xs"
-                      title="Click to auto-fill custom PIN"
-                    >
-                      PIN: {privacyPin}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <span>{privacyPin ? 'Custom PIN: Active' : 'Default: Account Password'}</span>
-              )}
+            <div className="flex items-center justify-between text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -280,16 +247,19 @@ export function PrivacyUnlockModal() {
                     authInputRef.current?.focus();
                   }, 100);
                 }}
-                className="text-[#b48e28] hover:underline font-bold cursor-pointer ml-auto"
+                className="text-[#b48e28] hover:underline font-semibold cursor-pointer"
               >
                 {privacyPin ? 'Change PIN' : 'Set Custom PIN'}
               </button>
+              {!isDemoSession && !privacyPin && (
+                <span className="text-[11px] text-slate-400">Uses account password</span>
+              )}
             </div>
 
             <button
               type="submit"
               disabled={isVerifying}
-              className="w-full h-11 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1 disabled:opacity-60"
+              className="w-full h-11 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs md:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1 disabled:opacity-60"
             >
               {isVerifying ? (
                 <>
@@ -311,7 +281,7 @@ export function PrivacyUnlockModal() {
           <form onSubmit={handleAuthorizePassword} className="flex flex-col gap-3.5">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
-                {isDemoSession ? 'Demo Authorization PIN' : 'Current Account Password'}
+                {isDemoSession ? 'CUSTOM PIN' : 'Current Account Password'}
               </label>
               <div className="relative flex items-center">
                 <span className="material-symbols-outlined absolute left-3.5 text-slate-400 text-lg pointer-events-none">
@@ -325,8 +295,8 @@ export function PrivacyUnlockModal() {
                     setAccountPassword(e.target.value);
                     if (error) setError(null);
                   }}
-                  placeholder={isDemoSession ? "Enter '12345' (or current custom PIN)" : "Enter account login password"}
-                  className="w-full h-11 pl-12 pr-11 text-xs md:text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40 focus:border-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                  placeholder={isDemoSession ? "Enter '12345' or custom PIN" : 'Enter account login password'}
+                  className="w-full h-11 pl-11 pr-11 text-xs md:text-sm bg-[#faf9f6] border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f7d046]/50 focus:border-[#f7d046] focus:bg-white transition-all"
                 />
                 <button
                   type="button"
@@ -340,25 +310,11 @@ export function PrivacyUnlockModal() {
                   </span>
                 </button>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1.5">
-                <p>
-                  {isDemoSession
-                    ? "Authorize with default PIN ('12345') or custom PIN to proceed."
-                    : `Authorize with your account password to ${privacyPin ? 'change your custom PIN' : 'set a new custom PIN'}.`}
-                </p>
-                {isDemoSession && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountPassword('12345');
-                      if (error) setError(null);
-                    }}
-                    className="text-[#b48e28] hover:underline font-bold shrink-0 ml-2 cursor-pointer font-mono"
-                  >
-                    Use 12345
-                  </button>
-                )}
-              </div>
+              <p className="text-[11px] text-slate-500 mt-1.5">
+                {isDemoSession
+                  ? 'Authorize with default PIN or your custom PIN to proceed.'
+                  : `Authorize with your account password to ${privacyPin ? 'change your custom PIN' : 'set a new custom PIN'}.`}
+              </p>
             </div>
 
             <div className="flex items-center gap-2 pt-1">
@@ -376,7 +332,7 @@ export function PrivacyUnlockModal() {
               <button
                 type="submit"
                 disabled={isVerifying}
-                className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                className="flex-1 h-10 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
                 {isVerifying ? (
                   <>
@@ -414,7 +370,7 @@ export function PrivacyUnlockModal() {
                     if (error) setError(null);
                   }}
                   placeholder="e.g. 123 or 1234"
-                  className="w-full h-11 pl-12 pr-11 text-xs md:text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40 focus:border-[#d4af37] focus:bg-white transition-all shadow-2xs"
+                  className="w-full h-11 pl-11 pr-11 text-xs md:text-sm bg-[#faf9f6] border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f7d046]/50 focus:border-[#f7d046] focus:bg-white transition-all"
                 />
                 <button
                   type="button"
@@ -447,7 +403,7 @@ export function PrivacyUnlockModal() {
               </button>
               <button
                 type="submit"
-                className="flex-1 h-10 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 h-10 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span className="material-symbols-outlined text-sm">save</span>
                 <span>Save Custom PIN</span>

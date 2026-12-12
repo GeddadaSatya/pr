@@ -6,6 +6,7 @@ import { MODULE_TOURS, TOUR_UI_TEXT } from '@/lib/tour-data';
 
 const TOUR_ORDER = [
   'overview',
+  'instant-view',
   'expenses',
   'payables',
   'lending',
@@ -424,7 +425,7 @@ export function InteractiveTourOverlay() {
                     type="button"
                     onClick={() => setTourLang('en')}
                     className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
-                      tourLang === 'en' ? 'bg-slate-900 text-[#e2c04d]' : 'text-slate-500 hover:text-slate-800'
+                      tourLang === 'en' ? 'bg-slate-900 text-[#f7d046]' : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     EN
@@ -433,7 +434,7 @@ export function InteractiveTourOverlay() {
                     type="button"
                     onClick={() => setTourLang('te')}
                     className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
-                      tourLang === 'te' ? 'bg-slate-900 text-[#e2c04d]' : 'text-slate-500 hover:text-slate-800'
+                      tourLang === 'te' ? 'bg-slate-900 text-[#f7d046]' : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     తెలుగు
@@ -484,7 +485,7 @@ export function InteractiveTourOverlay() {
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="px-4 py-1.5 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-4 py-1.5 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {stepIndex === currentTour.steps.length - 1 ? t.finish : t.next}
                 </button>
@@ -507,7 +508,7 @@ export function InteractiveTourOverlay() {
           <div className="fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4">
             <div className="relative bg-white rounded-2xl border border-slate-200 shadow-[0_24px_55px_-12px_rgba(15,23,42,0.32)] max-w-lg w-full overflow-hidden tour-pop-in">
               {/* Top Gold Accent Bar */}
-              <div className="h-[3px] w-full bg-[#e2c04d]" />
+              <div className="h-[3px] w-full bg-[#f7d046]" />
 
               {/* Close Button */}
               <button
@@ -523,7 +524,7 @@ export function InteractiveTourOverlay() {
               </button>
 
               <div className="p-6 sm:p-7 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-[#fef9e7] border border-[#e2c04d]/40 text-[#b48e28] flex items-center justify-center mx-auto mb-3.5 text-xl font-bold shadow-2xs">
+                <div className="w-12 h-12 rounded-2xl bg-[#fef9e7] border border-[#f7d046]/40 text-[#b48e28] flex items-center justify-center mx-auto mb-3.5 text-xl font-bold shadow-2xs">
                   ✓
                 </div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#b48e28]">
@@ -546,7 +547,7 @@ export function InteractiveTourOverlay() {
                         setCompletionTourId(null);
                         startTour(nextTour.id);
                       }}
-                      className="w-full h-11 px-5 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs sm:text-[13px] shadow-xs hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                      className="w-full h-11 px-5 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs sm:text-[13px] shadow-xs hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                     >
                       <span>Next Tour: {nextTour.name.en}</span>
                       <span aria-hidden="true">&rarr;</span>

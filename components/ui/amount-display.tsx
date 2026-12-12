@@ -53,7 +53,7 @@ export function AmountDisplay({
   const weightClass = `font-${weight}`;
 
   return (
-    <div className={`inline-flex items-baseline ${className}`}>
+    <span className={`inline-flex items-baseline ${className}`}>
       <span className={`font-serif ${currentSize.integer} ${color} ${weightClass} tracking-tight`}>
         {displayPrefix}{integerStr}
       </span>
@@ -67,6 +67,6 @@ export function AmountDisplay({
           {suffix}
         </span>
       )}
-    </div>
+    </span>
   );
 }

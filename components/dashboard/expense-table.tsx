@@ -185,7 +185,7 @@ export function ExpenseTable() {
               <button
                 onClick={() => openModal('expense')}
                 type="button"
-                className="w-full h-11 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                className="w-full h-11 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">edit_note</span>
                 <span>Add Journal Entry</span>
@@ -374,7 +374,7 @@ export function ExpenseTable() {
               <button
                 onClick={() => openModal('expense')}
                 type="button"
-                className="h-10 w-[200px] rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                className="h-10 w-[200px] rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">edit_note</span>
                 <span>Add Journal Entry</span>

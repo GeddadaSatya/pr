@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { useFinance } from '@/components/context/finance-context';
+import { InstantViewMobileModal } from '@/components/dashboard/instant-view';
+import { NotesMobileModal } from '@/components/dashboard/notes-view';
 
 interface MobileNavProps {
   activeTab: string;
@@ -12,6 +14,8 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
   const { openModal, payables, borrowers, expenses, assets } = useFinance();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
+  const [isInstantViewOpen, setIsInstantViewOpen] = useState(false);
+  const [isNotesOpen, setIsNotesOpen] = useState(false);
 
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
 
@@ -122,7 +126,7 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
             <button
               onClick={() => {
                 setIsMenuOpen(false);
-                handleTabClick('release-notes');
+                setIsNotesOpen(true);
               }}
               className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left group cursor-pointer"
             >
@@ -131,8 +135,8 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
                   <span className="material-symbols-outlined text-lg leading-none">sticky_note_2</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-title-md text-sm font-semibold text-slate-900">Notes</span>
-                  <span className="font-body-sm text-xs text-slate-500">Release notes &amp; updates</span>
+                  <span className="font-title-md text-sm font-semibold text-slate-900">Notes &amp; Memos</span>
+                  <span className="font-body-sm text-xs text-slate-500">Memos &amp; linked ledger notes</span>
                 </div>
               </div>
             </button>
@@ -141,17 +145,17 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
             <button
               onClick={() => {
                 setIsMenuOpen(false);
-                handleTabClick('assets');
+                setIsInstantViewOpen(true);
               }}
               className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform">
-                  <span className="material-symbols-outlined text-lg leading-none">visibility</span>
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-[#b48e28] flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined text-lg leading-none">bolt</span>
                 </div>
                 <div className="flex flex-col">
                   <span className="font-title-md text-sm font-semibold text-slate-900">Instant View</span>
-                  <span className="font-body-sm text-xs text-slate-500">Total assets &amp; holdings</span>
+                  <span className="font-body-sm text-xs text-slate-500">Today&apos;s dues, interest &amp; cash</span>
                 </div>
               </div>
             </button>
@@ -182,7 +186,7 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
             <button
               aria-label="Quick Actions"
               onClick={toggleMenu}
-              className={`w-14 h-14 rounded-full flex items-center justify-center bg-[#e2c04d] hover:bg-[#c9a636] text-slate-900 shadow-lg active:scale-95 transition-all duration-200 cursor-pointer ${
+              className={`w-14 h-14 rounded-full flex items-center justify-center bg-[#f7d046] hover:bg-[#ecc135] text-slate-900 shadow-lg active:scale-95 transition-all duration-200 cursor-pointer ${
                 isMenuOpen ? 'brightness-95 scale-105' : ''
               }`}
               style={{
@@ -379,7 +383,7 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
                   setIsAiAdvisorOpen(false);
                   setActiveTab('lending');
                 }}
-                className="h-9 px-3 rounded-xl bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                className="h-9 px-3 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 text-xs font-bold transition-all cursor-pointer shadow-2xs"
               >
                 Inspect Loans
               </button>
@@ -387,6 +391,18 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
           </div>
         </div>
       )}
+
+      {/* Mobile Instant View Bottom-Sheet Popup */}
+      <InstantViewMobileModal
+        isOpen={isInstantViewOpen}
+        onClose={() => setIsInstantViewOpen(false)}
+      />
+
+      {/* Mobile Notes & Memos Bottom-Sheet Popup */}
+      <NotesMobileModal
+        isOpen={isNotesOpen}
+        onClose={() => setIsNotesOpen(false)}
+      />
     </>
   );
 }

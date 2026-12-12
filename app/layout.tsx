@@ -35,7 +35,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600;6..72,700&family=JetBrains+Mono:wght@400;500;600&display=swap"
           rel="stylesheet"
         />
         <link
@@ -43,7 +43,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#f8fafc] dark:bg-[#070d1a] text-slate-900 dark:text-slate-100 antialiased selection:bg-[#d4af37]/20 selection:text-slate-900 dark:selection:text-white min-h-screen">
+      <body className="bg-[#faf9f6] dark:bg-[#070d1a] text-slate-900 dark:text-slate-100 antialiased selection:bg-[#f7d046]/30 selection:text-slate-900 dark:selection:text-white min-h-screen">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

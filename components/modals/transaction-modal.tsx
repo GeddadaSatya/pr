@@ -3,10 +3,19 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useFinance } from '@/components/context/finance-context';
 import { uploadReceiptImage } from '@/lib/supabase/storage';
-import { LedgerType } from '@/lib/types';
+import { LedgerType, BorrowerLoan } from '@/lib/types';
+
+function getOneMonthFromTodayIso(): string {
+  const now = new Date();
+  const targetYear = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+  const targetMonth = (now.getMonth() + 1) % 12;
+  const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(now.getDate(), maxDay);
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
 
 export function TransactionModal() {
-  const { isModalOpen, modalType, closeModal, addExpense, addPayable, addLoan, addPeerReceivable, modalInitialData } = useFinance();
+  const { isModalOpen, modalType, closeModal, addExpense, addPayable, addLoan, addBorrower, addAdvanceToBorrower, borrowers, addPeerReceivable, addNote, modalInitialData } = useFinance();
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -14,8 +23,19 @@ export function TransactionModal() {
   const [category, setCategory] = useState('Dining');
   const [paidWith, setPaidWith] = useState('HDFC Bank Regalia Gold');
   const [dueDate, setDueDate] = useState('');
+  const [loanContact, setLoanContact] = useState('');
+  const [loanPaymentMode, setLoanPaymentMode] = useState('Bank / UPI Transfer');
+  const [loanRate, setLoanRate] = useState('1.5');
+  const [loanInterestType, setLoanInterestType] = useState('Simple Monthly');
+  const [loanDuration, setLoanDuration] = useState('12');
+  const [noteText, setNoteText] = useState('');
+  const [pinToNotes, setPinToNotes] = useState(false);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
+  const [selectedBorrowerId, setSelectedBorrowerId] = useState<string | null>(null);
+  const [showBorrowerDropdown, setShowBorrowerDropdown] = useState(false);
+  const [duplicateChoice, setDuplicateChoice] = useState<'unset' | 'club' | 'separate'>('unset');
+  const [showSubmitDuplicateConfirm, setShowSubmitDuplicateConfirm] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -23,16 +43,29 @@ export function TransactionModal() {
   // Sync internal type state with modalType prop whenever it opens
   useEffect(() => {
     if (isModalOpen) {
+      const prefill = modalInitialData?.loanPrefill;
       setType(modalType);
-      setTitle(modalInitialData?.title || '');
+      setTitle(prefill?.borrowerName || modalInitialData?.title || '');
       setAmount(modalInitialData?.amount || '');
       if (modalInitialData?.category) {
         setCategory(modalInitialData.category);
       } else {
         setCategory('Dining');
       }
+      setNoteText('');
+      setDueDate(modalType === 'loan' ? getOneMonthFromTodayIso() : '');
+      setLoanContact(prefill?.borrowerPhone || '');
+      setLoanPaymentMode('Bank / UPI Transfer');
+      setLoanRate('1.5');
+      setLoanInterestType('Simple Monthly');
+      setLoanDuration('12');
+      setPinToNotes(false);
       setReceiptPreview(null);
       setSavedFeedback(false);
+      setSelectedBorrowerId(prefill?.borrowerId || null);
+      setShowBorrowerDropdown(false);
+      setDuplicateChoice(prefill?.borrowerId ? 'club' : 'unset');
+      setShowSubmitDuplicateConfirm(false);
     }
   }, [isModalOpen, modalType, modalInitialData]);
 
@@ -66,10 +99,12 @@ export function TransactionModal() {
     const todayKey = today.toISOString().slice(0, 10);
     const todayGroup = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
+    const trimmedNote = noteText.trim();
+
     if (type === 'expense') {
       addExpense({
         title,
-        subtitle: 'Manual transaction entry',
+        subtitle: trimmedNote || 'Manual transaction entry',
         category,
         paidWith,
         amount: numAmount,
@@ -81,21 +116,99 @@ export function TransactionModal() {
     } else if (type === 'due') {
       addPayable({
         creditorName: title,
-        invoiceNote: 'Pending bill / Due payment',
+        invoiceNote: trimmedNote || 'Pending bill / Due payment',
         amount: numAmount,
         dueDate: dueDate || 'Due soon',
         urgencyBadge: 'Manual Entry',
       });
     } else if (type === 'loan') {
-      const words = title.trim().split(' ');
-      const initials = words.length > 1 ? `${words[0][0]}${words[1][0]}`.toUpperCase() : words[0].slice(0, 2).toUpperCase();
+      const words = title.trim().split(' ').filter(Boolean);
+      const initials =
+        words.length > 1
+          ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+          : (words[0] || 'LN').slice(0, 2).toUpperCase();
+      const rate = parseFloat(loanRate) || 1.5;
+      const duration = parseInt(loanDuration, 10) || 12;
+      const monthlyInterest = numAmount * (rate / 100);
+      const isCompound = loanInterestType === 'Compound Monthly';
+      const totalExpected = isCompound
+        ? Math.round(numAmount * Math.pow(1 + rate / 100, duration))
+        : Math.round(numAmount + monthlyInterest * duration);
+      const isBullet = loanInterestType === 'Interest-Only Monthly (Principal at End)';
+      const firstDueAmount = isBullet && duration === 1 ? numAmount + monthlyInterest : monthlyInterest;
+
+      const exactMatch = borrowers.find(
+        (b) => b.name.trim().toLowerCase() === title.trim().toLowerCase()
+      );
+
+      // Submit-time duplicate gate if user typed an exact matching name without choosing
+      if (!selectedBorrowerId && exactMatch && duplicateChoice === 'unset') {
+        setShowSubmitDuplicateConfirm(true);
+        return;
+      }
+
+      if (selectedBorrowerId) {
+        addAdvanceToBorrower(selectedBorrowerId, {
+          principalAmount: numAmount,
+          interestRate: rate,
+          interestRatePeriod: loanInterestType.includes('Yearly') ? '/ year' : '/ month',
+          tenureMonths: duration,
+          totalReceivable: totalExpected,
+          nextDueAmount: Math.round(firstDueAmount),
+          nextDueDate: dueDate || 'Next Month',
+          paymentMode: loanPaymentMode,
+          contractType: loanInterestType,
+          noteText: trimmedNote || `${loanInterestType} loan at ${rate}% interest for ${duration} months.`,
+        });
+      } else {
+        const newBorrower: BorrowerLoan = {
+          id: `borrower-${Date.now()}`,
+          name: title.trim(),
+          initials: initials || 'LN',
+          avatarBg: 'bg-[#0f172a]',
+          avatarText: 'text-[#d4af37]',
+          badgeNumber: borrowers.length + 1,
+          contactOrNote: loanContact.trim() || 'Direct Personal Loan',
+          phone: loanContact.trim() || undefined,
+          principalAmount: numAmount,
+          paymentMode: loanPaymentMode,
+          paymentModeIcon: loanPaymentMode.includes('Cheque')
+            ? 'history_edu'
+            : loanPaymentMode.includes('Cash')
+            ? 'handshake'
+            : 'account_balance',
+          dateGiven: 'Today, Just now',
+          interestRate: rate,
+          interestRatePeriod: loanInterestType.includes('Yearly') ? '/ year' : '/ month',
+          payoutFrequency: loanInterestType,
+          repaymentMode: isBullet ? 'interest_only_bullet' : 'equal_installments',
+          tenureMonths: duration,
+          termLabel: `${duration}-Month Term`,
+          nextDueDate: dueDate || 'Next Month',
+          nextDueAmount: Math.round(firstDueAmount),
+          dueCountdownText: '30 Days Remaining',
+          dueCountdownType: 'normal',
+          receivedAmount: 0,
+          totalReceivable: totalExpected,
+          progressPercent: 0,
+          status: 'active',
+          statusLabel: 'Active & Paying',
+          contractType: loanInterestType,
+          priorityTag: 'Active Loan',
+          settlementChannel: loanPaymentMode,
+          noteTitle: 'Agreement Note',
+          noteText: trimmedNote || `${loanInterestType} loan at ${rate}% interest for ${duration} months.`,
+        };
+
+        addBorrower(newBorrower);
+      }
       addLoan({
-        borrowerName: title,
+        borrowerName: title.trim(),
         initials,
-        note: 'Direct loan • 18% p.a.',
+        note: trimmedNote || `${loanInterestType} • ${rate}% (${duration}M)`,
         principalAmount: numAmount,
-        interestRateAnnual: 18.0,
-        monthlyInterest: Math.round((numAmount * 0.18) / 12),
+        interestRateAnnual: loanInterestType.includes('Yearly') ? rate : Number((rate * 12).toFixed(2)),
+        monthlyInterest: Math.round(monthlyInterest),
       });
     } else if (type === 'receive') {
       addPeerReceivable({
@@ -103,7 +216,21 @@ export function TransactionModal() {
         amount: numAmount,
         dateGiven: 'Today',
         paymentMethod: paidWith || 'UPI Transfer',
-        note: category !== 'Dining' && category !== '' ? category : 'Friend advance',
+        note: trimmedNote || (category !== 'Dining' && category !== '' ? category : 'Friend advance'),
+      });
+    }
+
+    if (trimmedNote || pinToNotes) {
+      addNote({
+        title: `${title}: ${type === 'due' ? 'Payable Note' : type === 'loan' ? 'Loan Follow-up' : type === 'receive' ? 'Friend Advance' : 'Expense Memo'}`,
+        content: trimmedNote || `₹${numAmount.toLocaleString('en-IN')} logged under ${category}.`,
+        category: type === 'due' ? 'bill_tax' : type === 'loan' || type === 'receive' ? 'loan_followup' : 'general',
+        isPinned: pinToNotes,
+        isAlertOn: false,
+        isArchived: false,
+        dueDate: dueDate || undefined,
+        linkedEntityType: type === 'due' ? 'payable' : type === 'loan' ? 'borrower' : 'expense',
+        linkedEntityLabel: `${title} • ${type === 'due' ? 'Payable' : type === 'loan' ? 'Loan' : 'Expense'}`,
       });
     }
 
@@ -147,14 +274,44 @@ export function TransactionModal() {
 
         {/* Modal Form */}
         <form onSubmit={handleSave} className="flex flex-col gap-3">
-          <div>
-            <label className="text-[11px] text-slate-600 uppercase block mb-1 font-semibold">
-              {type === 'receive' ? "Friend's Name" : type === 'due' ? 'Creditor / Bill Name' : 'Entry Title / Person'}
-            </label>
+          <div className="relative">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[11px] text-slate-600 uppercase font-semibold">
+                {type === 'receive' ? "Friend's Name" : type === 'due' ? 'Creditor / Bill Name' : type === 'loan' ? 'Borrower Full Name' : 'Entry Title / Person'}
+              </label>
+              {type === 'loan' && selectedBorrowerId && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                  Clubbing to Existing Member
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedBorrowerId(null);
+                      setDuplicateChoice('unset');
+                    }}
+                    className="ml-1 text-amber-800 hover:text-amber-950 cursor-pointer"
+                    title="Clear linked member"
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
+            </div>
             <input
               required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onFocus={() => {
+                if (type === 'loan') setShowBorrowerDropdown(true);
+              }}
+              onChange={(e) => {
+                const val = e.target.value;
+                setTitle(val);
+                if (type === 'loan') {
+                  setSelectedBorrowerId(null);
+                  setDuplicateChoice('unset');
+                  setShowSubmitDuplicateConfirm(false);
+                  setShowBorrowerDropdown(true);
+                }
+              }}
               className="w-full h-11 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#d4af37] focus:bg-white transition-all"
               placeholder={
                 type === 'expense'
@@ -163,10 +320,106 @@ export function TransactionModal() {
                   ? 'e.g. Marcus Vance (Vendor Equipment)'
                   : type === 'receive'
                   ? 'e.g. Rahul Sharma or Priya'
-                  : 'e.g. Devon Reed'
+                  : 'Type to search existing borrower or enter new name...'
               }
               type="text"
             />
+
+            {/* Type & Search Dropdown for Existing Borrowers */}
+            {type === 'loan' && showBorrowerDropdown && !selectedBorrowerId && (() => {
+              const q = title.trim().toLowerCase();
+              const matches = borrowers.filter(
+                (b) =>
+                  !q ||
+                  b.name.toLowerCase().includes(q) ||
+                  (b.phone || '').toLowerCase().includes(q) ||
+                  (b.borrowerId || '').toLowerCase().includes(q)
+              );
+              if (matches.length === 0) return null;
+              return (
+                <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 z-30">
+                  {matches.slice(0, 6).map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBorrowerId(b.id);
+                        setTitle(b.name);
+                        if (b.phone) setLoanContact(b.phone);
+                        setDuplicateChoice('club');
+                        setShowBorrowerDropdown(false);
+                        setShowSubmitDuplicateConfirm(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-amber-50/70 flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{b.name}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {b.borrowerId || 'Member'} {b.phone ? `• ${b.phone}` : ''}
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold shrink-0">
+                        Add Loan to Member
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+
+            {/* Inline + Submit-time Duplicate Member Warning */}
+            {type === 'loan' && !selectedBorrowerId && (() => {
+              const exactMatch = borrowers.find(
+                (b) => b.name.trim().toLowerCase() === title.trim().toLowerCase()
+              );
+              if (!exactMatch || duplicateChoice === 'separate') return null;
+              return (
+                <div
+                  className={`mt-2 p-2.5 rounded-xl border text-xs ${
+                    showSubmitDuplicateConfirm
+                      ? 'bg-rose-50 border-rose-300 text-rose-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <p className="font-bold flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-sm">warning</span>
+                    <span>
+                      {showSubmitDuplicateConfirm
+                        ? `Confirm before saving: "${exactMatch.name}" already exists!`
+                        : `Member already exists: ${exactMatch.name} (${exactMatch.borrowerId || exactMatch.phone || 'Active'})`}
+                    </span>
+                  </p>
+                  <p className="text-[11px] mt-0.5 opacity-90">
+                    Club this as a new separate advance under {exactMatch.name}, or create a separate member card?
+                  </p>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedBorrowerId(exactMatch.id);
+                        if (exactMatch.phone) setLoanContact(exactMatch.phone);
+                        setDuplicateChoice('club');
+                        setShowBorrowerDropdown(false);
+                        setShowSubmitDuplicateConfirm(false);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#0f172a] text-white text-[11px] font-bold hover:bg-slate-800 cursor-pointer"
+                    >
+                      Club to Existing Member (Add ADV)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDuplicateChoice('separate');
+                        setShowSubmitDuplicateConfirm(false);
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 text-[11px] font-semibold hover:bg-slate-50 cursor-pointer"
+                    >
+                      Create Separate Member
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -192,13 +445,19 @@ export function TransactionModal() {
               </label>
               <select
                 value={type}
-                onChange={(e) => setType(e.target.value as LedgerType)}
+                onChange={(e) => {
+                  const nextType = e.target.value as LedgerType;
+                  setType(nextType);
+                  if (nextType === 'loan' && !dueDate) {
+                    setDueDate(getOneMonthFromTodayIso());
+                  }
+                }}
                 className="w-full h-11 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#d4af37] focus:bg-white transition-all cursor-pointer"
               >
-                <option value="expense">Add Expense</option>
-                <option value="due">- To Give (Bill / Debt)</option>
-                <option value="receive">+ Given to Friend (Advance)</option>
-                <option value="loan">Lend Money</option>
+                <option value="expense">Log Expense</option>
+                <option value="due">Log Payable / Debt</option>
+                <option value="receive">Log Friend Owes You</option>
+                <option value="loan">Log Loan Given</option>
               </select>
             </div>
           </div>
@@ -268,6 +527,106 @@ export function TransactionModal() {
             </div>
           )}
 
+          {type === 'loan' && (
+            <div className="space-y-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] text-slate-600 uppercase block mb-1 font-semibold">
+                    Borrower Phone / Email
+                  </label>
+                  <input
+                    value={loanContact}
+                    onChange={(e) => setLoanContact(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#d4af37] transition-all"
+                    placeholder="+91 98765 43210"
+                    type="text"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-600 uppercase block mb-1 font-semibold">
+                    Payment Mode
+                  </label>
+                  <select
+                    value={loanPaymentMode}
+                    onChange={(e) => setLoanPaymentMode(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#d4af37] transition-all cursor-pointer"
+                  >
+                    <option>Bank / UPI Transfer</option>
+                    <option>Cheque</option>
+                    <option>Cash in Hand (Witnessed)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] text-slate-600 uppercase block mb-1 font-semibold">
+                    Interest Rate (%)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={loanRate}
+                    onChange={(e) => setLoanRate(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#d4af37] transition-all"
+                    placeholder="1.5"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-600 uppercase block mb-1 font-semibold">
+                    Interest Type
+                  </label>
+                  <select
+                    value={loanInterestType}
+                    onChange={(e) => setLoanInterestType(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#d4af37] transition-all cursor-pointer"
+                  >
+                    <option>Simple Monthly</option>
+                    <option>Compound Monthly</option>
+                    <option value="Interest-Only Monthly (Principal at End)">
+                      Interest-Only
+                    </option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-600 uppercase block mb-1 font-semibold">
+                    Duration (Months)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={loanDuration}
+                    onChange={(e) => setLoanDuration(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#d4af37] transition-all"
+                    placeholder="12"
+                  />
+                </div>
+              </div>
+
+              {(parseFloat(amount) || 0) > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 text-[11px]">
+                  <span className="text-slate-500 font-medium">
+                    1st Month Interest:{' '}
+                    <strong className="text-[#9a761e] dark:text-[#f3d273]">
+                      ₹{Math.round((parseFloat(amount) || 0) * ((parseFloat(loanRate) || 0) / 100)).toLocaleString('en-IN')}/mo
+                    </strong>
+                  </span>
+                  <span className="text-slate-500 font-medium">
+                    Est. Total Back:{' '}
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      ₹
+                      {(loanInterestType === 'Compound Monthly'
+                        ? Math.round((parseFloat(amount) || 0) * Math.pow(1 + (parseFloat(loanRate) || 0) / 100, parseInt(loanDuration, 10) || 12))
+                        : Math.round((parseFloat(amount) || 0) + (parseFloat(amount) || 0) * ((parseFloat(loanRate) || 0) / 100) * (parseInt(loanDuration, 10) || 12))
+                      ).toLocaleString('en-IN')}
+                    </strong>
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           {(type === 'due' || type === 'loan') && (
             <div>
               <label className="text-[11px] text-slate-600 uppercase block mb-1 font-semibold">
@@ -281,6 +640,28 @@ export function TransactionModal() {
               />
             </div>
           )}
+
+          {/* Synced Note + Pin to Notes & Memos */}
+          <div className="space-y-2">
+            <label className="text-[11px] text-slate-600 uppercase block font-semibold">
+              Note / Memo (Syncs to Notes &amp; Memos)
+            </label>
+            <input
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#d4af37] focus:bg-white transition-all"
+              placeholder="e.g. Customer promised to pay next week..."
+            />
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={pinToNotes}
+                onChange={(e) => setPinToNotes(e.target.checked)}
+                className="rounded border-slate-300 text-[#d4af37] focus:ring-[#d4af37]"
+              />
+              <span>Pin this note to Notes &amp; Memos</span>
+            </label>
+          </div>
 
           {/* Receipt / Camera Upload Component */}
           <div>
@@ -368,7 +749,7 @@ export function TransactionModal() {
             </button>
             <button
               disabled={savedFeedback}
-              className="px-5 py-2 rounded-lg bg-[#e2c04d] hover:bg-[#c9a636] text-slate-950 font-bold text-xs shadow-xs transition-all cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-xs transition-all cursor-pointer"
               type="submit"
             >
               {savedFeedback ? 'Saved ✓' : 'Save to Ledger'}
