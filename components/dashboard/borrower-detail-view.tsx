@@ -24,6 +24,9 @@ interface AdvanceRow {
   issueAmount: number;
   outstandingTotal: number;
   total: number;
+  originBorrowerName?: string;
+  nextDueDate?: string;
+  tenureMonths?: number;
 }
 
 interface RepaymentItem {
@@ -123,7 +126,8 @@ export function BorrowerDetailView({
       d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     const parseDateSafe = (str?: string, fallback?: Date): Date => {
       if (!str) return fallback || new Date();
-      const lower = str.toLowerCase();
+      const lower = str.toLowerCase().trim();
+      if (lower === 'next month' || lower === 'upcoming') return fallback || new Date();
       if (lower.includes('today')) return new Date();
       const iso = str.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
       if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
@@ -234,16 +238,18 @@ export function BorrowerDetailView({
         }
       } else {
         // Secondary advances (active or closed historical advances)
-        const secTenure = 8;
+        const secTenure = Math.max(1, adv.tenureMonths || 8);
         const secTotal = adv.total || adv.issueAmount || 20000;
         const secInstAmt = Math.round(secTotal / secTenure);
         const secCollected = Math.max(0, secTotal - (adv.outstandingTotal || 0));
         const secPaid = adv.outstandingTotal === 0 ? secTenure : Math.min(secTenure - 1, Math.floor(secCollected / Math.max(1, secInstAmt)));
-        const secAnchor = parseDateSafe(adv.issueDate, addMonthsClamped(now, -secTenure));
+        const isExplicitDue = adv.nextDueDate && adv.nextDueDate.toLowerCase() !== 'next month' ? adv.nextDueDate : undefined;
+        const secAnchor = parseDateSafe(isExplicitDue || adv.issueDate, addMonthsClamped(now, 1));
+        const firstDueAnchor = isExplicitDue ? secAnchor : addMonthsClamped(secAnchor, 1);
 
         for (let idx = 0; idx < secTenure; idx++) {
           const num = idx + 1;
-          const instDate = addMonthsClamped(secAnchor, idx + 1);
+          const instDate = addMonthsClamped(firstDueAnchor, idx);
           const isPaid = idx < secPaid || adv.outstandingTotal === 0;
           const status: RepaymentItem['status'] = isPaid
             ? 'Completed'
@@ -971,7 +977,17 @@ export function BorrowerDetailView({
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {(activeBorrower.advances && activeBorrower.advances.length > 0 ? activeBorrower.advances : advances).map((adv) => (
                 <tr key={adv.id} className="hover:bg-slate-50/50 transition">
-                  <td className="py-3 px-5 font-mono font-medium text-slate-900">{adv.advanceId}</td>
+                  <td className="py-3 px-5 font-mono font-medium text-slate-900">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span>{adv.advanceId}</span>
+                      {adv.originBorrowerName && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold bg-amber-50 dark:bg-[#d4af37]/15 text-[#9a761e] dark:text-[#f3d273] border border-[#d4af37]/40">
+                          <span className="material-symbols-outlined text-[11px]">call_merge</span>
+                          <span>Merged from {adv.originBorrowerName}</span>
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td className="py-3 px-4 text-slate-700">{adv.agent}</td>
                   <td className="py-3 px-4 text-slate-500">{adv.issueDate}</td>
                   <td className="py-3 px-4 text-right">
@@ -1137,6 +1153,7 @@ export function BorrowerDetailView({
                     }`}
                   >
                     {adv.advanceId} • {isClosed ? 'Closed' : 'Active'}
+                    {adv.originBorrowerName ? ` • Merged (${adv.originBorrowerName})` : ''}
                   </button>
                 );
               })}

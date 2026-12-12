@@ -69,6 +69,7 @@ export interface LoanAdvance {
   outstandingTotal: number;
   total: number;
   tenureMonths?: number;
+  nextDueDate?: string;
   overdueCount?: number;
   carryForwardAmount?: number;
   repayments?: LoanRepayment[];

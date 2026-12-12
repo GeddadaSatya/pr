@@ -35,6 +35,8 @@ interface AdvanceGroupData {
   statusTag: 'Active' | 'Completed / Closed';
   disbursedDate: string;
   agent: string;
+  originBorrowerName?: string;
+  mergedAt?: string;
   installmentSummary: string;
   collectedAmount: number;
   collectedRatio: string;
@@ -70,6 +72,9 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
       tenure: number;
       disbursedDate: string;
       agent: string;
+      originBorrowerName?: string;
+      mergedAt?: string;
+      advNextDueDate?: string;
       recordedReps: typeof borrower.repayments;
       overdueCountVal: number;
       carryForwardVal: number;
@@ -95,11 +100,27 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
           : 0;
       const overdueCount = Math.min(Math.max(0, tenure - completedCount), opts.overdueCountVal);
 
-      const parsedStart =
-        opts.useBorrowerNextDue && borrower.nextDueDate
-          ? new Date(/\d{4}/.test(borrower.nextDueDate) ? borrower.nextDueDate : `${borrower.nextDueDate}, ${new Date().getFullYear()}`)
-          : new Date();
-      const baseDate = Number.isNaN(parsedStart.getTime()) ? new Date() : parsedStart;
+      const parseDateVal = (raw?: string): Date | null => {
+        if (!raw) return null;
+        const lower = raw.toLowerCase().trim();
+        if (lower === 'next month' || lower === 'upcoming') return null;
+        if (lower.includes('today')) return new Date();
+        const iso = raw.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+        const parsed = new Date(/\d{4}/.test(raw) ? raw : `${raw}, ${new Date().getFullYear()}`);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+      };
+      const addMonths = (d: Date, delta: number) => {
+        const rawM = d.getMonth() + delta;
+        const y = d.getFullYear() + Math.floor(rawM / 12);
+        const m = ((rawM % 12) + 12) % 12;
+        const maxD = new Date(y, m + 1, 0).getDate();
+        return new Date(y, m, Math.min(d.getDate(), maxD));
+      };
+      const explicitDue = parseDateVal(opts.advNextDueDate || (opts.useBorrowerNextDue ? borrower.nextDueDate : undefined));
+      const disbursedParsed = parseDateVal(opts.disbursedDate) || new Date();
+      // If no explicit nextDueDate is stored, first installment defaults to initial/disbursed date + 1 month
+      const baseDate = explicitDue || addMonths(disbursedParsed, 1);
 
       let carryApplied = false;
       const installments: InstallmentRow[] = Array.from({ length: tenure }, (_, idx) => {
@@ -108,11 +129,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         const isLast = num === tenure;
         const instAmt = isLast ? Math.max(0, totalReceivable - baseAmt * (tenure - 1)) : baseAmt;
 
-        const targetMonthRaw = baseDate.getMonth() + (idx - completedCount);
-        const targetYear = baseDate.getFullYear() + Math.floor(targetMonthRaw / 12);
-        const targetMonth = ((targetMonthRaw % 12) + 12) % 12;
-        const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
-        const due = new Date(targetYear, targetMonth, Math.min(baseDate.getDate(), maxDay));
+        const due = addMonths(baseDate, idx - completedCount);
         const dueLabel = due.toLocaleDateString('en-GB', {
           day: '2-digit',
           month: 'short',
@@ -188,6 +205,8 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         statusTag: remaining === 0 ? 'Completed / Closed' : 'Active',
         disbursedDate: opts.disbursedDate,
         agent: opts.agent,
+        originBorrowerName: opts.originBorrowerName,
+        mergedAt: opts.mergedAt,
         installmentSummary: isBullet
           ? tenure > 1
             ? `${tenure - 1} × ₹${baseAmt.toLocaleString('en-IN')} Interest + ₹${Math.max(0, totalReceivable - baseAmt * (tenure - 1)).toLocaleString('en-IN')} at Maturity`
@@ -215,6 +234,9 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
           tenure: ten,
           disbursedDate: adv.issueDate,
           agent: adv.agent,
+          originBorrowerName: adv.originBorrowerName,
+          mergedAt: adv.mergedAt,
+          advNextDueDate: adv.nextDueDate,
           recordedReps: reps,
           overdueCountVal: adv.overdueCount || 0,
           carryForwardVal: adv.carryForwardAmount || 0,
@@ -482,7 +504,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
               : `Rs. ${inst.amount.toLocaleString('en-IN')}`;
           const refOrNote = inst.note ? `${inst.referenceId} (${inst.note.replace(/₹/g, 'Rs. ')})` : inst.referenceId;
           tableBody.push([
-            g.advanceId,
+            g.originBorrowerName ? `${g.advanceId} (Merged: ${g.originBorrowerName})` : g.advanceId,
             `#${inst.installmentNum}`,
             inst.dueDate,
             amtText,
@@ -867,6 +889,12 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
                     >
                       {group.statusTag}
                     </span>
+                    {group.originBorrowerName && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 dark:bg-[#d4af37]/15 text-[#9a761e] dark:text-[#f3d273] border border-[#d4af37]/40">
+                        <span className="material-symbols-outlined text-[13px]">call_merge</span>
+                        <span>Merged from {group.originBorrowerName}</span>
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500">
                     Disbursed: <span className="text-slate-900 font-semibold">{group.disbursedDate}</span> &nbsp;•&nbsp; Agent:{' '}

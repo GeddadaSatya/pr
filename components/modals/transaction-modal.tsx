@@ -15,7 +15,7 @@ function getOneMonthFromTodayIso(): string {
 }
 
 export function TransactionModal() {
-  const { isModalOpen, modalType, closeModal, addExpense, addPayable, addLoan, addBorrower, addAdvanceToBorrower, borrowers, addPeerReceivable, addNote, modalInitialData } = useFinance();
+  const { isModalOpen, modalType, closeModal, addExpense, addPayable, addBorrower, addAdvanceToBorrower, borrowers, addPeerReceivable, addNote, modalInitialData } = useFinance();
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -92,6 +92,7 @@ export function TransactionModal() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (savedFeedback) return;
     const numAmount = parseFloat(amount) || 0;
     if (!title || numAmount <= 0) return;
 
@@ -155,7 +156,7 @@ export function TransactionModal() {
           tenureMonths: duration,
           totalReceivable: totalExpected,
           nextDueAmount: Math.round(firstDueAmount),
-          nextDueDate: dueDate || 'Next Month',
+          nextDueDate: dueDate || getOneMonthFromTodayIso(),
           paymentMode: loanPaymentMode,
           contractType: loanInterestType,
           noteText: trimmedNote || `${loanInterestType} loan at ${rate}% interest for ${duration} months.`,
@@ -184,7 +185,7 @@ export function TransactionModal() {
           repaymentMode: isBullet ? 'interest_only_bullet' : 'equal_installments',
           tenureMonths: duration,
           termLabel: `${duration}-Month Term`,
-          nextDueDate: dueDate || 'Next Month',
+          nextDueDate: dueDate || getOneMonthFromTodayIso(),
           nextDueAmount: Math.round(firstDueAmount),
           dueCountdownText: '30 Days Remaining',
           dueCountdownType: 'normal',
@@ -202,14 +203,6 @@ export function TransactionModal() {
 
         addBorrower(newBorrower);
       }
-      addLoan({
-        borrowerName: title.trim(),
-        initials,
-        note: trimmedNote || `${loanInterestType} • ${rate}% (${duration}M)`,
-        principalAmount: numAmount,
-        interestRateAnnual: loanInterestType.includes('Yearly') ? rate : Number((rate * 12).toFixed(2)),
-        monthlyInterest: Math.round(monthlyInterest),
-      });
     } else if (type === 'receive') {
       addPeerReceivable({
         friendName: title,
@@ -234,6 +227,8 @@ export function TransactionModal() {
       });
     }
 
+    setShowBorrowerDropdown(false);
+    setShowSubmitDuplicateConfirm(false);
     setSavedFeedback(true);
     setTimeout(() => {
       closeModal();
@@ -241,10 +236,10 @@ export function TransactionModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-6 shadow-2xl flex flex-col gap-4 relative animate-in fade-in zoom-in-95 duration-150">
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="w-full max-w-lg max-h-[90vh] bg-white border border-slate-200 rounded-xl shadow-2xl flex flex-col overflow-hidden relative animate-in fade-in zoom-in-95 duration-150">
+        {/* Modal Header (Fixed at Top) */}
+        <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-3 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[#b48e28] text-2xl">
               receipt_long
@@ -262,9 +257,11 @@ export function TransactionModal() {
           </button>
         </div>
 
+        {/* Scrollable Body */}
+        <div className="overflow-y-auto flex-1 min-h-0 px-5 sm:px-6 py-4 flex flex-col gap-3">
         {/* Quick Add Context Notice */}
         {modalInitialData?.source === 'quick-add' && (
-          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-900 text-xs animate-in fade-in">
+          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-900 text-xs animate-in fade-in shrink-0">
             <span className="material-symbols-outlined text-amber-600 text-base">category</span>
             <span>
               <strong>Category Required:</strong> Please choose a category below to finish saving your quick entry.
@@ -273,14 +270,14 @@ export function TransactionModal() {
         )}
 
         {/* Modal Form */}
-        <form onSubmit={handleSave} className="flex flex-col gap-3">
+        <form id="transaction-modal-form" onSubmit={handleSave} className="flex flex-col gap-3">
           <div className="relative">
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between gap-2 mb-1">
               <label className="text-[11px] text-slate-600 uppercase font-semibold">
                 {type === 'receive' ? "Friend's Name" : type === 'due' ? 'Creditor / Bill Name' : type === 'loan' ? 'Borrower Full Name' : 'Entry Title / Person'}
               </label>
               {type === 'loan' && selectedBorrowerId && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-[#d4af37]/20 text-amber-900 dark:text-[#f3d273] text-[10px] font-bold">
                   Clubbing to Existing Member
                   <button
                     type="button"
@@ -288,19 +285,43 @@ export function TransactionModal() {
                       setSelectedBorrowerId(null);
                       setDuplicateChoice('unset');
                     }}
-                    className="ml-1 text-amber-800 hover:text-amber-950 cursor-pointer"
+                    className="ml-1 text-amber-800 dark:text-[#f3d273] hover:text-amber-950 cursor-pointer"
                     title="Clear linked member"
                   >
                     ×
                   </button>
                 </span>
               )}
+              {type === 'loan' && !selectedBorrowerId && duplicateChoice === 'separate' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 text-[10px] font-bold">
+                  Creating Separate Member
+                  <button
+                    type="button"
+                    onClick={() => setDuplicateChoice('unset')}
+                    className="ml-1 hover:opacity-75 cursor-pointer"
+                    title="Change member option"
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
+              {type === 'loan' &&
+                !selectedBorrowerId &&
+                duplicateChoice === 'unset' &&
+                title.trim().length > 0 &&
+                !borrowers.some((b) => b.name.toLowerCase().includes(title.trim().toLowerCase())) && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+                    New Member
+                  </span>
+                )}
             </div>
             <input
               required
               value={title}
               onFocus={() => {
-                if (type === 'loan') setShowBorrowerDropdown(true);
+                if (type === 'loan' && !selectedBorrowerId && duplicateChoice !== 'separate') {
+                  setShowBorrowerDropdown(true);
+                }
               }}
               onChange={(e) => {
                 const val = e.target.value;
@@ -326,7 +347,7 @@ export function TransactionModal() {
             />
 
             {/* Type & Search Dropdown for Existing Borrowers */}
-            {type === 'loan' && showBorrowerDropdown && !selectedBorrowerId && (() => {
+            {type === 'loan' && showBorrowerDropdown && !selectedBorrowerId && duplicateChoice !== 'separate' && (() => {
               const q = title.trim().toLowerCase();
               const matches = borrowers.filter(
                 (b) =>
@@ -410,6 +431,7 @@ export function TransactionModal() {
                       type="button"
                       onClick={() => {
                         setDuplicateChoice('separate');
+                        setShowBorrowerDropdown(false);
                         setShowSubmitDuplicateConfirm(false);
                       }}
                       className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 text-[11px] font-semibold hover:bg-slate-50 cursor-pointer"
@@ -738,24 +760,27 @@ export function TransactionModal() {
             )}
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 mt-2">
-            <button
-              onClick={closeModal}
-              className="px-4 py-2 rounded-lg text-slate-600 text-xs font-semibold hover:text-slate-900 cursor-pointer"
-              type="button"
-            >
-              Cancel
-            </button>
-            <button
-              disabled={savedFeedback}
-              className="px-5 py-2 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-xs transition-all cursor-pointer"
-              type="submit"
-            >
-              {savedFeedback ? 'Saved ✓' : 'Save to Ledger'}
-            </button>
-          </div>
         </form>
+        </div>
+
+        {/* Sticky Modal Footer */}
+        <div className="flex items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-white dark:bg-[#0f172a] shrink-0">
+          <button
+            onClick={closeModal}
+            className="px-4 py-2 rounded-lg text-slate-600 text-xs font-semibold hover:text-slate-900 cursor-pointer"
+            type="button"
+          >
+            Cancel
+          </button>
+          <button
+            form="transaction-modal-form"
+            disabled={savedFeedback}
+            className="px-5 py-2 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-60"
+            type="submit"
+          >
+            {savedFeedback ? 'Saved ✓' : 'Save to Ledger'}
+          </button>
+        </div>
       </div>
     </div>
   );

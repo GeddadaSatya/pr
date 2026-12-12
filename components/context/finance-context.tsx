@@ -1289,11 +1289,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         {
           id: newUuid(),
           advanceId: `ADV-${Math.floor(1000 + Math.random() * 9000)}`,
-          agent: 'Arjun Sharma (Field Lead)',
+          agent: item.paymentMode || 'Direct Transfer',
           issueDate: new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }),
           issueAmount: item.principalAmount,
-          outstandingTotal: item.principalAmount,
-          total: item.principalAmount,
+          outstandingTotal: item.outstandingBalance ?? item.totalReceivable ?? item.principalAmount,
+          total: item.totalReceivable || item.principalAmount,
+          tenureMonths: item.tenureMonths,
+          nextDueDate: item.nextDueDate,
         },
       ],
       repayments: item.repayments || [],
@@ -1583,6 +1585,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       outstandingTotal: loanInput.totalReceivable,
       total: loanInput.totalReceivable,
       tenureMonths: loanInput.tenureMonths,
+      nextDueDate: loanInput.nextDueDate,
     });
     addExpense({
       title: `${target.name} (Additional Loan ${advCode})`,
@@ -1618,6 +1621,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
               outstandingTotal: Math.max(0, primary.totalReceivable - primary.receivedAmount),
               total: primary.totalReceivable,
               tenureMonths: primary.tenureMonths,
+              nextDueDate: primary.nextDueDate,
               repayments: primary.repayments,
             },
           ];
@@ -1635,12 +1639,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
               outstandingTotal: Math.max(0, secondary.totalReceivable - secondary.receivedAmount),
               total: secondary.totalReceivable,
               tenureMonths: secondary.tenureMonths,
+              nextDueDate: secondary.nextDueDate,
               repayments: secondary.repayments,
             },
           ];
 
     const taggedSecondaryAdvs: LoanAdvance[] = secondarySourceAdvs.map((a) => ({
       ...a,
+      nextDueDate: a.nextDueDate || secondary.nextDueDate,
       originBorrowerId: secondary.id,
       originBorrowerName: secondary.name,
       mergedAt: nowIso,
