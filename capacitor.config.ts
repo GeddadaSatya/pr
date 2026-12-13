@@ -5,7 +5,9 @@ const config: CapacitorConfig = {
   appName: 'Personal Tracker',
   webDir: 'out',
   server: {
+    url: 'https://satyapr.vercel.app',
     androidScheme: 'https',
+    allowNavigation: ['satyapr.vercel.app', '*.supabase.co'],
   },
 };
 

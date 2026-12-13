@@ -5,6 +5,21 @@ import { ThemeProvider } from "@/components/context/theme-context";
 export const metadata: Metadata = {
   title: "Personal Tracker | Wealth Command",
   description: "Executive expense notebook, dues, loans and wealth command center.",
+  applicationName: "Personal Tracker",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Personal Tracker",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 const themeInitScript = `
