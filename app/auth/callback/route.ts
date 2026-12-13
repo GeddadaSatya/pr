@@ -2,32 +2,36 @@ import { createServerClient } from "@supabase/ssr";
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 
+function getSafeRedirectPath(rawNext: string | null): string {
+  const fallback = '/login?verified=true';
+  if (!rawNext) return fallback;
+  const trimmed = rawNext.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
   const token_hash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const next = searchParams.get('next') ?? '/login?verified=true';
+  const next = getSafeRedirectPath(searchParams.get('next'));
   const errorCode = searchParams.get('error_code');
   const errorDescription = searchParams.get('error_description');
   const errorParam = searchParams.get('error');
 
-  // Handle case where Supabase reports otp_expired / access_denied:
-  // In Supabase, if an email verification link is clicked more than once
-  // or pre-fetched by email link scanners (Google/Outlook Safe Links), it returns otp_expired.
-  // Because the single-use token was already verified on first access, we gracefully redirect
-  // to login with the verified notification rather than displaying a false error.
+  // Do not mark unverified expired/invalid links as verified=true
   if (
     errorCode === 'otp_expired' ||
     errorDescription?.toLowerCase().includes('expired') ||
     errorDescription?.toLowerCase().includes('invalid')
   ) {
-    // If it's a password reset / recovery link that expired, direct to forgot-password
     if (next.includes('reset-password') || type === 'recovery') {
       return NextResponse.redirect(`${origin}/forgot-password?error=link_expired`);
     }
-    // For email confirmation, the email has already been verified
-    return NextResponse.redirect(`${origin}/login?verified=true&note=already_confirmed`);
+    return NextResponse.redirect(`${origin}/login?error=otp_expired&note=verification_link_expired`);
   }
 
   // Handle other explicit Supabase errors
@@ -66,10 +70,13 @@ export async function GET(request: NextRequest) {
       return response;
     }
     console.warn('verifyOtp in auth callback:', error.message);
-    if (error.message.toLowerCase().includes('expired') || error.message.toLowerCase().includes('already')) {
+    if (error.message.toLowerCase().includes('expired') || error.message.toLowerCase().includes('invalid')) {
       if (next.includes('reset-password') || type === 'recovery') {
         return NextResponse.redirect(`${origin}/forgot-password?error=link_expired`);
       }
+      return NextResponse.redirect(`${origin}/login?error=otp_expired&note=verification_link_expired`);
+    }
+    if (error.message.toLowerCase().includes('already')) {
       return NextResponse.redirect(`${origin}/login?verified=true&note=already_confirmed`);
     }
   }
@@ -81,11 +88,13 @@ export async function GET(request: NextRequest) {
       return response;
     }
     console.warn('exchangeCodeForSession in auth callback:', error.message);
-    // If code was already exchanged, email confirmation already succeeded
-    if (error.message.toLowerCase().includes('expired') || error.message.toLowerCase().includes('already')) {
+    if (error.message.toLowerCase().includes('expired')) {
       if (next.includes('reset-password') || type === 'recovery') {
         return NextResponse.redirect(`${origin}/forgot-password?error=link_expired`);
       }
+      return NextResponse.redirect(`${origin}/login?error=otp_expired&note=verification_link_expired`);
+    }
+    if (error.message.toLowerCase().includes('already')) {
       return NextResponse.redirect(`${origin}/login?verified=true&note=already_confirmed`);
     }
   }

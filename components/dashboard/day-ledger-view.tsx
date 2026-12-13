@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { NotebookEntry, DAY_LEDGER_CONFIGS, INITIAL_NOTEBOOK_ENTRIES } from '@/lib/notebook-data';
+import { NotebookEntry } from '@/lib/notebook-data';
 import { useFinance } from '@/components/context/finance-context';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
+import { downloadCsvFile } from '@/lib/csv-export';
+import { toLocalIsoDate, getOffsetLocalIsoDate, formatDateKeyHeading } from '@/lib/date-utils';
 
 interface DayLedgerViewProps {
   selectedDateKey?: string;
@@ -18,7 +20,7 @@ export function DayLedgerView({
   previousTabTitle = 'Expense Notebook',
   onDateChange,
 }: DayLedgerViewProps) {
-  const defaultDateKey = new Date().toISOString().slice(0, 10);
+  const defaultDateKey = toLocalIsoDate();
   const activeDate = selectedDateKey || defaultDateKey;
   const { privacyMode, openModal, expenses, setActiveTab, computeDayLedger } = useFinance();
   const [currentDateKey, setCurrentDateKey] = useState(activeDate);
@@ -30,12 +32,13 @@ export function DayLedgerView({
   const categoryDropdownRef = useRef<HTMLDivElement>(null);
   const datePickerRef = useRef<HTMLDivElement>(null);
 
-  // Sync date key when prop changes
-  useEffect(() => {
+  const [prevSelectedProp, setPrevSelectedProp] = useState(selectedDateKey);
+  if (selectedDateKey !== prevSelectedProp) {
+    setPrevSelectedProp(selectedDateKey);
     if (selectedDateKey) {
       setCurrentDateKey(selectedDateKey);
     }
-  }, [selectedDateKey]);
+  }
 
   const handleSelectDate = (dateKey: string) => {
     setCurrentDateKey(dateKey);
@@ -64,8 +67,9 @@ export function DayLedgerView({
 
   // Retrieve entries for selected date dynamically from FinanceContext expenses
   const dayEntries: NotebookEntry[] = React.useMemo(() => {
+    const todayKey = toLocalIsoDate();
     return expenses
-      .filter((exp) => (exp.dateKey || '2026-10-28') === currentDateKey)
+      .filter((exp) => (exp.dateKey || todayKey) === currentDateKey)
       .map((exp) => {
         const catLower = exp.category.toLowerCase();
         const icon =
@@ -78,6 +82,7 @@ export function DayLedgerView({
             ? 'handshake'
             : 'receipt_long');
 
+        const heading = formatDateKeyHeading(exp.dateKey || currentDateKey);
         return {
           id: exp.id,
           title: exp.title,
@@ -89,7 +94,7 @@ export function DayLedgerView({
           dateTime: exp.dateTime || 'Today, Just now',
           amount: exp.amount,
           icon,
-          dateGroup: exp.dateGroup || 'Today, October 28',
+          dateGroup: exp.dateGroup || heading.label,
           dateKey: exp.dateKey || currentDateKey,
           time: exp.time || '12:00 PM',
         };
@@ -110,11 +115,14 @@ export function DayLedgerView({
     return matchesSearch && matchesCategory;
   });
 
-  const availableDates = [
-    { key: '2026-10-28', label: 'Oct 28, 2026 (Today)' },
-    { key: '2026-10-27', label: 'Oct 27, 2026 (Sunday)' },
-    { key: '2026-10-25', label: 'Oct 25, 2026 (Friday)' },
-  ];
+  const availableDates = [0, -1, -3, -5].map((offset) => {
+    const key = getOffsetLocalIsoDate(offset);
+    const meta = formatDateKeyHeading(key);
+    return {
+      key,
+      label: offset === 0 ? `${meta.formatted} (Today)` : offset === -1 ? `${meta.formatted} (Yesterday)` : meta.formatted,
+    };
+  });
 
   const categories = [
     { id: 'all', label: 'All Categories' },
@@ -127,20 +135,14 @@ export function DayLedgerView({
   const handleExportCSV = () => {
     const headers = ['Title', 'Category', 'Paid With', 'Date & Time', 'Status', 'Amount'];
     const rows = filteredEntries.map((e) => [
-      `"${e.title}"`,
-      `"${e.category}"`,
-      `"${e.paidWith}"`,
-      `"${e.time}"`,
-      `"${e.statusBadge}"`,
+      e.title,
+      e.category,
+      e.paidWith,
+      e.dateTime || e.time,
+      e.statusBadge,
       e.amount,
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
-    link.download = `day_ledger_${currentDateKey}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(`day_ledger_${currentDateKey}.csv`, headers, rows);
   };
 
   const handlePrintPDF = () => {
@@ -306,9 +308,10 @@ export function DayLedgerView({
                 </span>
                 {privacyMode
                   ? '••••••'
-                  : `${dayConfig.netVelocity >= 0 ? '+' : '-'}₹${Math.abs(dayConfig.netVelocity).toLocaleString('en-IN')}.00 Net ${
-                      dayConfig.netVelocity >= 0 ? 'Surplus' : 'Deficit'
-                    }`}
+                  : `${dayConfig.netVelocity >= 0 ? '+' : '-'}₹${Math.abs(dayConfig.netVelocity).toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })} Net ${dayConfig.netVelocity >= 0 ? 'Surplus' : 'Deficit'}`}
               </span>
             </div>
           </div>
@@ -324,24 +327,35 @@ export function DayLedgerView({
                     TODAY&apos;S INFLOW
                   </span>
                   <div className="flex items-baseline mt-1">
-                    <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-slate-900 font-semibold tracking-tight">
-                      {privacyMode ? '••••••' : `₹${Math.floor(dayConfig.inflow).toLocaleString('en-IN')}`}
-                    </span>
-                    <span className="font-label-numeric text-xs text-slate-400 font-medium">
-                      {privacyMode ? '' : '.00'}
-                    </span>
+                    {(() => {
+                      const cents = Math.round(Math.abs(dayConfig.inflow) * 100);
+                      return (
+                        <>
+                          <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-slate-900 font-semibold tracking-tight">
+                            {privacyMode ? '••••••' : `₹${Math.floor(cents / 100).toLocaleString('en-IN')}`}
+                          </span>
+                          <span className="font-label-numeric text-xs text-slate-400 font-medium">
+                            {privacyMode ? '' : `.${String(cents % 100).padStart(2, '0')}`}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
                 {dayConfig.inflowDelta >= 0 ? (
                   <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
                     <span className="material-symbols-outlined text-xs">trending_up</span>
-                    <span>+₹{dayConfig.inflowDelta.toLocaleString('en-IN')} (+{dayConfig.inflowPercent}%)</span>
+                    <span>
+                      +₹{dayConfig.inflowDelta.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(dayConfig.inflowDelta) ? 0 : 2, maximumFractionDigits: 2 })} (+{dayConfig.inflowPercent}%)
+                    </span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-1 text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200/80 px-2 py-0.5 rounded-md">
                     <span className="material-symbols-outlined text-xs">trending_down</span>
-                    <span>-₹{Math.abs(dayConfig.inflowDelta).toLocaleString('en-IN')} ({dayConfig.inflowPercent}%)</span>
+                    <span>
+                      -₹{Math.abs(dayConfig.inflowDelta).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(dayConfig.inflowDelta) ? 0 : 2, maximumFractionDigits: 2 })} ({dayConfig.inflowPercent}%)
+                    </span>
                   </div>
                 )}
               </div>
@@ -365,12 +379,19 @@ export function DayLedgerView({
                     TODAY&apos;S OUTFLOW
                   </span>
                   <div className="flex items-baseline mt-1">
-                    <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-red-700 font-semibold tracking-tight">
-                      {privacyMode ? '••••••' : `₹${Math.floor(dayConfig.outflow).toLocaleString('en-IN')}`}
-                    </span>
-                    <span className="font-label-numeric text-xs text-red-400 font-medium">
-                      {privacyMode ? '' : '.00'}
-                    </span>
+                    {(() => {
+                      const cents = Math.round(Math.abs(dayConfig.outflow) * 100);
+                      return (
+                        <>
+                          <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-red-700 font-semibold tracking-tight">
+                            {privacyMode ? '••••••' : `₹${Math.floor(cents / 100).toLocaleString('en-IN')}`}
+                          </span>
+                          <span className="font-label-numeric text-xs text-red-400 font-medium">
+                            {privacyMode ? '' : `.${String(cents % 100).padStart(2, '0')}`}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -390,12 +411,16 @@ export function DayLedgerView({
                 {dayConfig.outflowDelta >= 0 ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
                     <span className="material-symbols-outlined text-xs">trending_up</span>
-                    <span>+₹{dayConfig.outflowDelta.toLocaleString('en-IN')} (+{dayConfig.outflowPercent}%)</span>
+                    <span>
+                      +₹{dayConfig.outflowDelta.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(dayConfig.outflowDelta) ? 0 : 2, maximumFractionDigits: 2 })} (+{dayConfig.outflowPercent}%)
+                    </span>
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200/80 px-2 py-0.5 rounded-md">
                     <span className="material-symbols-outlined text-xs">trending_down</span>
-                    <span>-₹{Math.abs(dayConfig.outflowDelta).toLocaleString('en-IN')} ({dayConfig.outflowPercent}%)</span>
+                    <span>
+                      -₹{Math.abs(dayConfig.outflowDelta).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(dayConfig.outflowDelta) ? 0 : 2, maximumFractionDigits: 2 })} ({dayConfig.outflowPercent}%)
+                    </span>
                   </span>
                 )}
                 <span className="text-[11px] text-slate-500 font-medium inline-flex items-center gap-1 whitespace-nowrap">

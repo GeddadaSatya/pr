@@ -28,9 +28,26 @@ const FILTER_TABS: { id: SearchFilter; label: string }[] = [
 ];
 
 export function SearchModal() {
+  const { isSearchModalOpen, openSearchModal, closeSearchModal } = useFinance();
+
+  useEffect(() => {
+    const handleGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (isSearchModalOpen) closeSearchModal();
+        else openSearchModal();
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKey);
+    return () => window.removeEventListener('keydown', handleGlobalKey);
+  }, [isSearchModalOpen, openSearchModal, closeSearchModal]);
+
+  if (!isSearchModalOpen) return null;
+  return <SearchModalBody />;
+}
+
+function SearchModalBody() {
   const {
-    isSearchModalOpen,
-    openSearchModal,
     closeSearchModal,
     expenses,
     payables,
@@ -46,17 +63,11 @@ export function SearchModal() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input on open & reset state on close
+  // Focus input on mount without calling setState synchronously inside effect
   useEffect(() => {
-    if (isSearchModalOpen) {
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 40);
-    } else {
-      setQuery('');
-      setActiveFilter('all');
-      setSelectedIndex(0);
-    }
-  }, [isSearchModalOpen]);
+    const timer = setTimeout(() => inputRef.current?.focus(), 40);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleSelect = useCallback(
     (tab: string) => {
@@ -268,23 +279,9 @@ export function SearchModal() {
     return items;
   }, [q, activeFilter, assets, borrowers, payables, expenses, notes]);
 
-  // Reset highlighted row when results change
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [q, activeFilter]);
-
-  // Global Ctrl+K + Arrow/Enter/Escape keyboard navigation
+  // Arrow/Enter/Escape keyboard navigation inside active dialog
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isSearchModalOpen) closeSearchModal();
-        else openSearchModal();
-        return;
-      }
-
-      if (!isSearchModalOpen) return;
-
       if (e.key === 'Escape') {
         e.preventDefault();
         closeSearchModal();
@@ -302,9 +299,7 @@ export function SearchModal() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSearchModalOpen, openSearchModal, closeSearchModal, visibleItems, selectedIndex, handleSelect]);
-
-  if (!isSearchModalOpen) return null;
+  }, [closeSearchModal, visibleItems, selectedIndex, handleSelect]);
 
   return (
     <div className="fixed inset-0 z-60 bg-slate-950/45 backdrop-blur-sm flex items-start justify-center pt-14 md:pt-20 p-4 animate-in fade-in duration-150">
@@ -322,13 +317,19 @@ export function SearchModal() {
             type="text"
             placeholder="Search transactions, bills, loans, borrowers, assets, or notes..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
             className="flex-1 bg-transparent text-sm font-medium text-slate-900 focus:outline-none placeholder:text-slate-400"
           />
           {query && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('');
+                setSelectedIndex(0);
+              }}
               className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-600 cursor-pointer"
             >
               Clear
@@ -353,7 +354,10 @@ export function SearchModal() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveFilter(tab.id)}
+                onClick={() => {
+                  setActiveFilter(tab.id);
+                  setSelectedIndex(0);
+                }}
                 className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   isActive
                     ? 'bg-[#fdf8ea] text-[#9a7611] border border-[#d4af37]/60 shadow-2xs'

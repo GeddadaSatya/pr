@@ -6,8 +6,13 @@ import { useFinance } from '@/components/context/finance-context';
 type ModalStep = 'unlock' | 'verify-password' | 'set-pin';
 
 export function PrivacyUnlockModal() {
+  const ctx = useFinance();
+  if (!ctx.isPrivacyModalOpen) return null;
+  return <PrivacyUnlockModalBody key="privacy-open" />;
+}
+
+function PrivacyUnlockModalBody() {
   const {
-    isPrivacyModalOpen,
     closePrivacyModal,
     setPrivacyMode,
     privacyPin,
@@ -33,24 +38,11 @@ export function PrivacyUnlockModal() {
   const pinInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isPrivacyModalOpen) {
-      setStep('unlock');
-      setPassword('');
-      setShowPassword(false);
-      setAccountPassword('');
-      setShowAccountPassword(false);
-      setNewPin('');
-      setShowNewPin(false);
-      setError(null);
-      setIsVerifying(false);
-      setChangeSuccess(false);
-      setTimeout(() => {
-        unlockInputRef.current?.focus();
-      }, 100);
-    }
-  }, [isPrivacyModalOpen]);
-
-  if (!isPrivacyModalOpen) return null;
+    const timer = setTimeout(() => {
+      unlockInputRef.current?.focus();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, []);
 
   // 1. Unlock Handler
   const handleUnlock = async (e: React.FormEvent) => {
@@ -122,8 +114,8 @@ export function PrivacyUnlockModal() {
   const handleSaveNewPin = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPin = newPin.trim();
-    if (!cleanPin || cleanPin.length < 3) {
-      setError('PIN must be at least 3 digits/characters.');
+    if (!/^\d{5}$/.test(cleanPin)) {
+      setError('PIN must be exactly 5 digits (0-9).');
       return;
     }
 
@@ -158,7 +150,7 @@ export function PrivacyUnlockModal() {
               </h2>
               {step === 'set-pin' && (
                 <p className="font-sans text-[11.5px] text-slate-500 mt-0.5">
-                  Create a custom PIN (3+ digits) for quick unlocking
+                  Create a custom 5-digit PIN for quick unlocking
                 </p>
               )}
             </div>
@@ -206,6 +198,7 @@ export function PrivacyUnlockModal() {
                 <input
                   ref={unlockInputRef}
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -286,6 +279,7 @@ export function PrivacyUnlockModal() {
                 <input
                   ref={authInputRef}
                   type={showAccountPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={accountPassword}
                   onChange={(e) => {
                     setAccountPassword(e.target.value);
@@ -351,7 +345,7 @@ export function PrivacyUnlockModal() {
           <form onSubmit={handleSaveNewPin} className="flex flex-col gap-3.5">
             <div>
               <label className="block font-sans text-[11px] font-bold text-slate-600 uppercase tracking-wider leading-normal mb-1.5">
-                {privacyPin ? 'New Custom PIN (min 3 digits)' : 'Set Custom PIN (min 3 digits)'}
+                {privacyPin ? 'New Custom PIN (5 digits)' : 'Set Custom PIN (5 digits)'}
               </label>
               <div className="relative flex items-center">
                 <span className="material-symbols-outlined absolute left-3.5 text-slate-400 text-lg pointer-events-none">
@@ -360,12 +354,15 @@ export function PrivacyUnlockModal() {
                 <input
                   ref={pinInputRef}
                   type={showNewPin ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  inputMode="numeric"
+                  maxLength={5}
                   value={newPin}
                   onChange={(e) => {
-                    setNewPin(e.target.value);
+                    setNewPin(e.target.value.replace(/\D/g, '').slice(0, 5));
                     if (error) setError(null);
                   }}
-                  placeholder="e.g. 123 or 1234"
+                  placeholder="e.g. 54321"
                   className="w-full h-11 pl-11 pr-11 text-xs md:text-sm bg-[#faf9f6] border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f7d046]/50 focus:border-[#f7d046] focus:bg-white transition-all"
                 />
                 <button

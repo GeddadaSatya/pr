@@ -8,6 +8,7 @@ import { BorrowerLoan } from './loans-interest-view';
 import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 import { CombinedSettleModal, CombinedSettleTarget } from './combined-settle-modal';
+import { downloadCsvFile } from '@/lib/csv-export';
 
 interface RepaymentsLedgerViewProps {
   borrower: BorrowerLoan;
@@ -91,10 +92,14 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
       const monthlyInt = Math.round(opts.sanctioned * ((borrower.interestRate || 0) / 100));
       const baseAmt = isBullet && monthlyInt > 0 ? monthlyInt : Math.round(totalReceivable / tenure);
       const recordedReps = opts.recordedReps || [];
+      const completedRepsOnly = recordedReps.filter((r) => r.status === 'Completed');
       const settledOrPartialReps = recordedReps.filter((r) => r.status === 'Completed' || r.status === 'Partial');
+      const partialRepsCount = recordedReps.filter((r) => r.status === 'Partial').length;
       const completedCount =
-        settledOrPartialReps.length > 0
-          ? Math.min(tenure, settledOrPartialReps.length)
+        completedRepsOnly.length > 0
+          ? Math.min(tenure, completedRepsOnly.length)
+          : partialRepsCount > 0
+          ? 0
           : baseAmt > 0
           ? Math.min(tenure, Math.floor(collected / baseAmt))
           : 0;
@@ -224,7 +229,12 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         const totalRec = Math.max(0, adv.total || adv.issueAmount);
         const rem = Math.max(0, adv.outstandingTotal);
         const col = Math.max(0, totalRec - rem);
-        const reps = adv.repayments || (idx === 0 ? borrower.repayments : undefined);
+        const reps =
+          adv.repayments && adv.repayments.length > 0
+            ? adv.repayments
+            : (borrower.repayments || []).filter((r) =>
+                r.advanceId ? r.advanceId === adv.advanceId || r.advanceId === adv.id : idx === 0
+              );
         const ten = adv.tenureMonths || (idx === 0 ? borrower.tenureMonths || 12 : 8);
         return buildGroup({
           advanceId: adv.advanceId,
@@ -293,7 +303,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
 
   const totalFilteredCount = filteredGroups.reduce((sum, g) => sum + g.installments.length, 0);
 
-  // Export CSV
+  // Export CSV (RFC-4180 + formula-safe + Blob download so # and special chars never truncate)
   const handleExportCSV = () => {
     const headers = [
       'Advance ID',
@@ -312,24 +322,21 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         rows.push([
           g.advanceId,
           inst.installmentNum,
-          `"${inst.dueDate}"`,
+          inst.dueDate,
           inst.amount,
-          `"${inst.paymentDate}"`,
-          `"${inst.method}"`,
-          `"${inst.referenceId}"`,
+          inst.paymentDate,
+          inst.method,
+          inst.referenceId,
           inst.status,
         ]);
       });
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `repayments_ledger_${borrower.name.replace(/\s+/g, '_')}_audit.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(
+      `repayments_ledger_${borrower.name.replace(/\s+/g, '_')}_audit.csv`,
+      headers,
+      rows
+    );
 
     showToast(`Downloaded Repayments Ledger Audit CSV for ${borrower.name}`);
   };
@@ -415,10 +422,11 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
       );
 
       // Borrower & Portfolio Summary Box
-      const totalReceivable = advanceGroups.reduce((s, g) => s + g.sanctionedAmount, 0);
+      const totalSanctioned = advanceGroups.reduce((s, g) => s + g.sanctionedAmount, 0);
       const collected = advanceGroups.reduce((s, g) => s + g.collectedAmount, 0);
       const remaining = advanceGroups.reduce((s, g) => s + g.remainingAmount, 0);
-      const recoveryPct = totalReceivable > 0 ? Math.round((collected / totalReceivable) * 100) : 0;
+      const totalCollectible = collected + remaining;
+      const recoveryPct = totalCollectible > 0 ? Math.round((collected / totalCollectible) * 100) : 0;
       const allInsts = advanceGroups.flatMap((g) => g.installments);
       const overdueInsts = allInsts.filter((i) => i.status === 'Overdue');
       const partialInsts = allInsts.filter((i) => i.status === 'Partial');
@@ -427,7 +435,6 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
       const carryForward = borrower.carryForwardAmount || partialInsts.reduce((s, i) => s + (i.carryForwardAmount || 0), 0);
       const nextBase = nextUpcoming ? nextUpcoming.baseAmount ?? nextUpcoming.amount : 0;
       const combinedDueNow = overdueSum + nextBase + carryForward;
-      const futureBal = Math.max(0, remaining - combinedDueNow);
 
       doc.setDrawColor(226, 232, 240);
       doc.setFillColor(248, 250, 252);
@@ -457,7 +464,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
       doc.setFontSize(9.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(`Rs. ${totalReceivable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 20, 64);
+      doc.text(`Rs. ${totalSanctioned.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 20, 64);
       doc.setTextColor(5, 150, 105);
       doc.text(`Rs. ${collected.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (${recoveryPct}%)`, 80, 64);
       doc.setTextColor(remaining > 0 ? 190 : 15, remaining > 0 ? 18 : 23, remaining > 0 ? 60 : 42);
@@ -516,7 +523,8 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         });
       });
 
-      const runAutoTable = (autoTable as any).default || autoTable;
+      const runAutoTable =
+        (autoTable as unknown as { default?: typeof autoTable }).default || autoTable;
       runAutoTable(doc, {
         startY: tableStartY,
         head: tableHead,
@@ -547,7 +555,10 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         },
       });
 
-      const finalY = (doc as any).lastAutoTable ? (doc as any).lastAutoTable.finalY + 10 : 180;
+      const finalY =
+        (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable
+          ? (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
+          : 180;
       doc.setFontSize(7);
       doc.setFont('helvetica', 'italic');
       doc.setTextColor(148, 163, 184);
@@ -668,7 +679,8 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
         const totalSanctioned = advanceGroups.reduce((s, g) => s + g.sanctionedAmount, 0);
         const totalCollectedAll = advanceGroups.reduce((s, g) => s + g.collectedAmount, 0);
         const totalOutstanding = advanceGroups.reduce((s, g) => s + g.remainingAmount, 0);
-        const recoveryPctAll = totalSanctioned > 0 ? Math.round((totalCollectedAll / totalSanctioned) * 100) : 0;
+        const totalCollectibleAll = totalCollectedAll + totalOutstanding;
+        const recoveryPctAll = totalCollectibleAll > 0 ? Math.round((totalCollectedAll / totalCollectibleAll) * 100) : 0;
         return (
         <>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -813,7 +825,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
               className="bg-slate-50 text-slate-800 text-xs py-2 px-3 rounded-xl border border-slate-200 focus:outline-none cursor-pointer focus:bg-white font-medium"
               id="statusFilter"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | 'Completed' | 'Partial' | 'Overdue' | 'Upcoming')}
             >
               <option value="all">All Statuses</option>
               <option value="Completed">Completed</option>
@@ -984,8 +996,10 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
                         setSettleTarget({
                           kind: 'loan',
                           id: borrower.id,
+                          advanceId: group.advanceId,
                           name: borrower.name,
                           totalAmount: combinedTotal,
+                          maxAmount: group.remainingAmount,
                           oldestAmount: oldestAmt,
                           duesCount,
                           breakdownLabel: `Advance ${group.advanceId}: ${overdueInsts.length} overdue + ${nextInst ? `1 current (#${nextInst.installmentNum})` : 'carry-forward'}`,
@@ -1147,6 +1161,7 @@ export function RepaymentsLedgerView({ borrower, onBackToProfile, onBackToLoans 
           recordLoanRepayment(settleTarget.id, paidAmount, 'UPI', {
             mode,
             totalCombinedDue: settleTarget.totalAmount,
+            advanceId: settleTarget.advanceId,
           });
           showToast(
             remainingCarryForward > 0

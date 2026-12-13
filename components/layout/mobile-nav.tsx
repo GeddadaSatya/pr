@@ -11,7 +11,7 @@ interface MobileNavProps {
 }
 
 export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
-  const { openModal, payables, borrowers, expenses, assets } = useFinance();
+  const { openModal, payables, borrowers } = useFinance();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
   const [isInstantViewOpen, setIsInstantViewOpen] = useState(false);
@@ -19,10 +19,14 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
 
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
 
-  const handleAction = (type: 'expense' | 'loan' | 'due' | 'ai') => {
+  const handleAction = (type: 'expense' | 'loan' | 'due' | 'ai' | 'assets') => {
     setIsMenuOpen(false);
     if (type === 'ai') {
       setIsAiAdvisorOpen(true);
+      return;
+    }
+    if (type === 'assets') {
+      setActiveTab('assets');
       return;
     }
     openModal(type);
@@ -108,7 +112,7 @@ export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
 
             {/* 4. Record Inflow / Asset Deposit */}
             <button
-              onClick={() => handleAction('expense')}
+              onClick={() => handleAction('assets')}
               className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 active:bg-slate-100 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center gap-3">

@@ -48,8 +48,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         saved = raw;
       }
     } catch {}
-    setThemeState(saved);
-    resolveAndApply(saved);
+    const id = setTimeout(() => {
+      setThemeState(saved);
+      resolveAndApply(saved);
+    }, 0);
 
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const handleMediaChange = () => {
@@ -61,7 +63,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       } catch {}
     };
     media.addEventListener('change', handleMediaChange);
-    return () => media.removeEventListener('change', handleMediaChange);
+    return () => {
+      clearTimeout(id);
+      media.removeEventListener('change', handleMediaChange);
+    };
   }, [resolveAndApply]);
 
   const setTheme = useCallback(

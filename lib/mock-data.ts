@@ -11,6 +11,8 @@ import {
   NoteItem,
 } from './types';
 
+import { toLocalIsoDate, getOffsetLocalIsoDate, formatDateKeyHeading } from './date-utils';
+
 function relDate(offsetDays: number, withYear = false): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -23,9 +25,7 @@ function relDate(offsetDays: number, withYear = false): string {
 }
 
 function relIso(offsetDays: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  return getOffsetLocalIsoDate(offsetDays);
 }
 
 export const INITIAL_PEER_RECEIVABLES: PeerReceivableItem[] = [
@@ -79,12 +79,12 @@ export const INITIAL_EXPENSES: ExpenseItem[] = [
     categoryColor: '#d4af37',
     paidWith: 'HDFC Bank Regalia Gold',
     dateTime: 'Today, 14:22',
-    dateKey: '2026-10-28',
+    dateKey: relIso(0),
     amount: 3450.0,
     tag: 'Travel',
     statusBadge: 'Verified Receipt',
     icon: 'flight_takeoff',
-    dateGroup: 'Today, October 28',
+    dateGroup: formatDateKeyHeading(relIso(0)).label,
   },
   {
     id: 'exp-2',
@@ -94,12 +94,12 @@ export const INITIAL_EXPENSES: ExpenseItem[] = [
     categoryColor: '#0f172a',
     paidWith: 'Bank NEFT/RTGS Transfer',
     dateTime: 'Yesterday, 19:10',
-    dateKey: '2026-10-27',
+    dateKey: relIso(-1),
     amount: 1890.0,
     tag: 'Tech',
     statusBadge: 'Verified Receipt',
     icon: 'hardware',
-    dateGroup: 'Sunday, October 27',
+    dateGroup: formatDateKeyHeading(relIso(-1)).label,
   },
   {
     id: 'exp-3',
@@ -108,13 +108,13 @@ export const INITIAL_EXPENSES: ExpenseItem[] = [
     category: 'Client Hosting',
     categoryColor: '#e11d48',
     paidWith: 'Axis Bank Magnus Card',
-    dateTime: 'Oct 23, 21:40',
-    dateKey: '2026-10-23',
+    dateTime: `${relDate(-3)}, 21:40`,
+    dateKey: relIso(-3),
     amount: 620.0,
     tag: 'Hosting',
     statusBadge: 'Verified Receipt',
     icon: 'restaurant',
-    dateGroup: 'Wednesday, October 23',
+    dateGroup: formatDateKeyHeading(relIso(-3)).label,
   },
   {
     id: 'exp-4',
@@ -123,13 +123,13 @@ export const INITIAL_EXPENSES: ExpenseItem[] = [
     category: 'Legal & Retainers',
     categoryColor: '#2563eb',
     paidWith: 'ICICI Corporate Card',
-    dateTime: 'Oct 21, 11:15',
-    dateKey: '2026-10-21',
+    dateTime: `${relDate(-5)}, 11:15`,
+    dateKey: relIso(-5),
     amount: 2334.0,
     tag: 'Legal',
     statusBadge: 'Verified Receipt',
     icon: 'receipt_long',
-    dateGroup: 'Monday, October 21',
+    dateGroup: formatDateKeyHeading(relIso(-5)).label,
   },
   {
     id: 'exp-5',
@@ -138,13 +138,13 @@ export const INITIAL_EXPENSES: ExpenseItem[] = [
     category: 'Real Estate & Maintenance',
     categoryColor: '#10b981',
     paidWith: 'Direct Debit ACH',
-    dateTime: 'Oct 19, 09:30',
-    dateKey: '2026-10-19',
+    dateTime: `${relDate(-7)}, 09:30`,
+    dateKey: relIso(-7),
     amount: 1750.5,
     tag: 'Property',
     statusBadge: 'Verified Receipt',
     icon: 'apartment',
-    dateGroup: 'Saturday, October 19',
+    dateGroup: formatDateKeyHeading(relIso(-7)).label,
   },
 ];
 
@@ -595,7 +595,7 @@ export const INITIAL_ASSETS: AssetHolding[] = [
     monthlyYield: 131.25,
     liquidityTier: 'Instant',
     accountRef: 'SB-0824-9912',
-    lastValuationDate: '2026-10-28',
+    lastValuationDate: toLocalIsoDate(),
     notes: 'Operating account for executive disbursements, liquid capital reserves, and everyday liquidity.',
   },
   {
@@ -608,7 +608,7 @@ export const INITIAL_ASSETS: AssetHolding[] = [
     monthlyYield: 150.0,
     liquidityTier: 'T+1',
     accountRef: 'FD-7740-9118',
-    lastValuationDate: '2026-10-25',
+    lastValuationDate: relIso(-3),
     notes: 'Compound quarterly yield certificate with guaranteed sovereign backing and monthly accrual.',
   },
   {
@@ -621,8 +621,8 @@ export const INITIAL_ASSETS: AssetHolding[] = [
     monthlyYield: 365.75,
     liquidityTier: 'T+1',
     accountRef: 'VAULT-AU-99128',
-    lastValuationDate: '2026-10-28',
-    notes: 'Allocated physical vaulted bullion bars with verified assay certificates and inflation hedge hedge.',
+    lastValuationDate: relIso(0),
+    notes: 'Allocated physical vaulted bullion bars with verified assay certificates and inflation hedge.',
   },
   {
     id: 'asset-4',
@@ -634,7 +634,7 @@ export const INITIAL_ASSETS: AssetHolding[] = [
     monthlyYield: 158.31,
     liquidityTier: 'Illiquid',
     accountRef: 'PROP-HYD-CT204',
-    lastValuationDate: '2026-10-15',
+    lastValuationDate: relIso(-12),
     notes: 'Grade-A IT park commercial lease unit generating quarterly rental distributions.',
   },
   {
@@ -647,7 +647,7 @@ export const INITIAL_ASSETS: AssetHolding[] = [
     monthlyYield: 71.0,
     liquidityTier: 'T+3',
     accountRef: 'BOND-IN-9021-FRB',
-    lastValuationDate: '2026-10-20',
+    lastValuationDate: relIso(-7),
     notes: 'Semi-annual coupon payout floating rate bond linked to national repo rate benchmark.',
   },
 ];

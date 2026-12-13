@@ -12,7 +12,19 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated native & test artifacts:
+    "android/**",
+    "ios/**",
+    ".playwright-mcp/**",
+    "scratch/**",
   ]),
+  {
+    // Next.js App Router loads global web/icon fonts from app/layout.tsx rather than pages/_document.js
+    files: ["app/layout.tsx"],
+    rules: {
+      "@next/next/no-page-custom-font": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

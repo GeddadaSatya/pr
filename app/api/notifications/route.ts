@@ -16,15 +16,15 @@ export async function GET() {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 
-  const mapped: NotificationItem[] = (data || []).map((d: any) => ({
-    id: d.id,
-    title: d.title,
-    description: d.description || '',
-    type: d.type || 'due_alert',
-    severity: d.severity || 'info',
-    timestamp: d.timestamp_label || 'Just now',
+  const mapped: NotificationItem[] = (data || []).map((d: Record<string, string | boolean | null>) => ({
+    id: String(d.id),
+    title: String(d.title || ''),
+    description: d.description ? String(d.description) : '',
+    type: (d.type as NotificationItem['type']) || 'due_alert',
+    severity: (d.severity as NotificationItem['severity']) || 'info',
+    timestamp: d.timestamp_label ? String(d.timestamp_label) : 'Just now',
     read: !!d.is_read,
-    actionTab: d.action_tab || undefined,
+    actionTab: d.action_tab ? String(d.action_tab) : undefined,
   }));
 
   return NextResponse.json({ success: true, count: mapped.length, data: mapped });
@@ -62,7 +62,8 @@ export async function PUT(request: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Invalid parameters' }, { status: 400 });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to update notification';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

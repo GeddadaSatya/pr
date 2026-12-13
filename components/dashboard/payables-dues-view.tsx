@@ -6,6 +6,9 @@ import { PayableItem } from '@/lib/types';
 import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 import { EditPayableModal } from '@/components/modals/edit-entry-modal';
+import { downloadCsvFile } from '@/lib/csv-export';
+import { parseDaysAway } from '@/lib/due-aggregator';
+import { toLocalIsoDate } from '@/lib/date-utils';
 import {
   DateFilterDropdown,
   DateFilterValue,
@@ -39,7 +42,11 @@ export function PayablesDuesView() {
 
   const totalOutstanding = pendingPayables.reduce((sum, p) => sum + p.amount, 0);
   const dueWithin7Days = pendingPayables
-    .filter((p) => p.dueDate.includes('Oct 28') || p.urgencyBadge?.includes('3d') || p.statusLabel === 'Due Soon')
+    .filter((p) => {
+      const days = parseDaysAway(p.fullDueDate || p.dueDate);
+      if (days !== null) return days <= 7;
+      return Boolean(p.urgencyBadge?.includes('3d') || p.statusLabel === 'Due Soon');
+    })
     .reduce((sum, p) => sum + p.amount, 0);
   const autoScheduledAch = pendingPayables
     .filter((p) => p.urgencyBadge?.includes('ACH') || p.statusLabel === 'Scheduled ACH')
@@ -49,20 +56,14 @@ export function PayablesDuesView() {
   const handleExportCSV = () => {
     const headers = ['Vendor / Beneficiary', 'Category', 'Due Date', 'Disbursement Route', 'Status', 'Amount'];
     const rows = displayedPayables.map((p) => [
-      `"${p.creditorName}"`,
-      `"${p.category || 'Vendor'}"`,
-      `"${p.fullDueDate || p.dueDate}"`,
-      `"${p.disbursementRoute || 'Direct Wire'}"`,
-      `"${p.statusLabel || p.status}"`,
+      p.creditorName,
+      p.category || 'Vendor',
+      p.fullDueDate || p.dueDate,
+      p.disbursementRoute || 'Direct Wire',
+      p.statusLabel || p.status,
       p.amount,
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
-    link.download = `payables_ledger_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(`payables_ledger_${toLocalIsoDate()}.csv`, headers, rows);
   };
 
   const getVendorIcon = (name: string) => {
@@ -149,7 +150,7 @@ export function PayablesDuesView() {
                 {privacyMode ? '••••••' : `₹${Math.floor(totalOutstanding).toLocaleString('en-IN')}`}
               </span>
               <span className="font-label-numeric text-xs text-slate-400 font-medium">
-                {privacyMode ? '' : '.00'}
+                {privacyMode ? '' : `.${(totalOutstanding % 1).toFixed(2).split('.')[1] || '00'}`}
               </span>
             </div>
           </div>
@@ -175,7 +176,7 @@ export function PayablesDuesView() {
                 {privacyMode ? '••••••' : `₹${Math.floor(dueWithin7Days).toLocaleString('en-IN')}`}
               </span>
               <span className="font-label-numeric text-xs text-red-400 font-medium">
-                {privacyMode ? '' : '.00'}
+                {privacyMode ? '' : `.${(dueWithin7Days % 1).toFixed(2).split('.')[1] || '00'}`}
               </span>
             </div>
           </div>
@@ -208,7 +209,7 @@ export function PayablesDuesView() {
                 {privacyMode ? '••••••' : `₹${Math.floor(autoScheduledAch).toLocaleString('en-IN')}`}
               </span>
               <span className="font-label-numeric text-xs text-slate-400 font-medium">
-                {privacyMode ? '' : '.00'}
+                {privacyMode ? '' : `.${(autoScheduledAch % 1).toFixed(2).split('.')[1] || '00'}`}
               </span>
             </div>
           </div>
@@ -454,7 +455,18 @@ export function PayablesDuesView() {
                                   : 'text-slate-400'
                               }`}
                             >
-                              {item.dueDateUrgency || (isUrgent ? 'Urgent (in 3 days)' : 'Regular Cycle')}
+                              {item.dueDateUrgency ||
+                                (() => {
+                                  if (!isUrgent) return 'Regular Cycle';
+                                  const d = parseDaysAway(item.fullDueDate || item.dueDate);
+                                  if (d !== null) {
+                                    if (d < 0) return 'Overdue';
+                                    if (d === 0) return 'Due Today';
+                                    if (d === 1) return 'Urgent (Tomorrow)';
+                                    return `Urgent (in ${d} days)`;
+                                  }
+                                  return 'Urgent';
+                                })()}
                             </span>
                           </div>
                         </td>

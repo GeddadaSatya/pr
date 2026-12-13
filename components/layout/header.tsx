@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useRef, useEffect, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import { useFinance } from '@/components/context/finance-context';
 import { useTheme } from '@/components/context/theme-context';
-import { createClient } from '@/utils/supabase/client';
+
+const emptySubscribe = () => () => {};
 
 export function Header() {
-  const router = useRouter();
   const {
     userProfile,
     openAuthModal,
+    signOut,
     isCollapsed,
     privacyMode,
     requestRevealPrivacy,
@@ -20,28 +21,12 @@ export function Header() {
   } = useFinance();
   const { resolvedTheme, toggleTheme } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const handleSignOut = async () => {
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {}
-    document.cookie = 'sovereign_demo_session=; path=/; max-age=0; SameSite=Lax';
-    localStorage.removeItem('wt_expenses');
-    localStorage.removeItem('wt_payables');
-    localStorage.removeItem('wt_borrowers');
-    localStorage.removeItem('wt_assets');
-    localStorage.removeItem('wt_peer_receivables');
-    localStorage.removeItem('wt_notifications');
     setDropdownOpen(false);
-    router.push('/login');
-    router.refresh();
+    await signOut();
   };
 
   // Close dropdown on outside click
@@ -133,8 +118,10 @@ export function Header() {
               type="button"
             >
               <div className="relative w-10 h-10 shrink-0">
-                <img
+                <Image
                   alt={userProfile.name}
+                  width={40}
+                  height={40}
                   className="w-10 h-10 rounded-full object-cover border-2 border-[#d4af37] shadow-xs"
                   src={userProfile.avatarUrl}
                 />

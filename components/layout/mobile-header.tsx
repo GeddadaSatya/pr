@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import { useFinance } from '@/components/context/finance-context';
 import { useTheme } from '@/components/context/theme-context';
+
+const emptySubscribe = () => () => {};
 
 export function MobileHeader() {
   const {
@@ -14,25 +17,25 @@ export function MobileHeader() {
     unreadNotificationsCount,
   } = useFinance();
   const { resolvedTheme, toggleTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   return (
     <header className="fixed top-0 w-full z-40 bg-[#f7f9fb]/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-slate-200/40 md:hidden">
       <div className="h-16 px-4 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 flex items-center justify-center shrink-0">
-            <img
+            <Image
               src="/brand-logo-light.png"
               alt="PR Logo"
+              width={36}
+              height={36}
               className="w-9 h-9 object-contain scale-125 block dark:hidden"
             />
-            <img
+            <Image
               src="/brand-logo-dark.png"
               alt="PR Logo"
+              width={36}
+              height={36}
               className="w-9 h-9 object-contain scale-125 hidden dark:block"
             />
           </div>
@@ -98,8 +101,10 @@ export function MobileHeader() {
             type="button"
             title="Profile & Settings"
           >
-            <img
+            <Image
               alt={userProfile.name}
+              width={32}
+              height={32}
               className="w-8 h-8 rounded-full object-cover"
               src={userProfile.avatarUrl}
             />

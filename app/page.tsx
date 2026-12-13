@@ -31,11 +31,12 @@ import { InteractiveTourOverlay } from '@/components/tour/interactive-tour-overl
 import { useFinance } from '@/components/context/finance-context';
 import { createClient } from '@/utils/supabase/client';
 import { DashboardShimmer } from '@/components/ui/shimmer-skeleton';
+import { toLocalIsoDate } from '@/lib/date-utils';
 
 function DashboardContent() {
   const { activeTab, setActiveTab, isCollapsed, isHydrating } = useFinance();
   const [previousTab, setPreviousTab] = useState<'overview' | 'expenses'>('expenses');
-  const todayDateKey = new Date().toISOString().slice(0, 10);
+  const todayDateKey = toLocalIsoDate();
   const [selectedDateKey, setSelectedDateKey] = useState(todayDateKey);
 
   // Recovery Interceptor: If user arrives at root with password recovery tokens, immediately forward to /reset-password
@@ -46,6 +47,7 @@ function DashboardContent() {
     const search = window.location.search;
 
     if (hash.includes('type=recovery') || search.includes('type=recovery')) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = `/reset-password${hash || search}`;
       return;
     }
@@ -54,6 +56,7 @@ function DashboardContent() {
       const supabase = createClient();
       const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
         if (event === 'PASSWORD_RECOVERY') {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = '/reset-password';
         }
       });

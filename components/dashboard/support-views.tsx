@@ -150,6 +150,25 @@ export function UserGuideView() {
       ],
     },
     {
+      id: 'notes',
+      icon: 'sticky_note_2',
+      title: 'Notes & Memos',
+      desc: 'Pin borrower follow-up notes, reminders, and alert dates synced directly to ledger items.',
+      intro:
+        'Organize financial follow-ups, tax memos, and promissory reminders linked straight to borrowers, payables, expenses, or assets.',
+      tab: 'notes',
+      faqs: [
+        {
+          q: 'How do I link a note to a borrower or bill?',
+          a: 'Inside the New Note composer, select the linked module (Borrower Loan, Payable Bill, Expense, or Asset) so it stays synced across views.',
+        },
+        {
+          q: 'Can I set due-date alert reminders on notes?',
+          a: 'Yes, toggle the alert bell in any note card to schedule recurring weekly or date-specific reminder badges.',
+        },
+      ],
+    },
+    {
       id: 'privacy',
       icon: 'visibility_off',
       title: 'Privacy Mode & Security',
@@ -251,21 +270,14 @@ export function UserGuideView() {
                   : 'border-slate-200/80 hover:border-[#f7d046]/70 shadow-2xs'
               }`}
             >
-              {/* Top Row: Always Visible */}
-              <div
-                onClick={() => toggleEnvelope(sec.id)}
-                role="button"
-                tabIndex={0}
-                aria-expanded={isOpen}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleEnvelope(sec.id);
-                  }
-                }}
-                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer select-none"
-              >
-                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              {/* Top Row: Clean non-nested interactive controls */}
+              <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => toggleEnvelope(sec.id)}
+                  aria-expanded={isOpen}
+                  className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer"
+                >
                   <div className="w-10 h-10 rounded-xl bg-[#fef9e7] border border-[#fae3bf] text-[#b48e28] flex items-center justify-center shrink-0">
                     <span className="material-symbols-outlined text-xl">{sec.icon}</span>
                   </div>
@@ -280,30 +292,30 @@ export function UserGuideView() {
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{sec.desc}</p>
                   </div>
-                </div>
+                </button>
 
-                {/* Right Controls in Top Row: Start Tour + Envelope Chevron */}
+                {/* Right Controls in Top Row: Start Tour + Envelope Toggle */}
                 <div className="flex items-center justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      startTour(sec.id);
-                    }}
+                    onClick={() => startTour(sec.id)}
                     className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold text-xs shadow-2xs transition-all cursor-pointer"
                   >
                     <span className="text-[10px] leading-none">▶</span>
                     <span>Start Interactive Tour</span>
                   </button>
 
-                  <span
-                    aria-hidden="true"
-                    className={`w-8 h-8 rounded-lg border border-slate-200/80 bg-slate-50 text-slate-500 flex items-center justify-center transition-transform duration-200 ${
+                  <button
+                    type="button"
+                    onClick={() => toggleEnvelope(sec.id)}
+                    aria-expanded={isOpen}
+                    aria-label={isOpen ? `Collapse ${sec.title}` : `Expand ${sec.title}`}
+                    className={`w-8 h-8 rounded-lg border border-slate-200/80 bg-slate-50 text-slate-500 flex items-center justify-center transition-transform duration-200 cursor-pointer ${
                       isOpen ? 'rotate-180' : ''
                     }`}
                   >
                     <span className="material-symbols-outlined text-lg">expand_more</span>
-                  </span>
+                  </button>
                 </div>
               </div>
 
@@ -401,6 +413,23 @@ export function HelpSupportView() {
     e.preventDefault();
     if (!ticketSubject.trim() || !ticketMessage.trim()) return;
     const refId = `PT-${Math.floor(1000 + Math.random() * 9000)}`;
+    try {
+      const existingRaw = localStorage.getItem('wt_support_drafts');
+      const existing = existingRaw ? JSON.parse(existingRaw) : [];
+      localStorage.setItem(
+        'wt_support_drafts',
+        JSON.stringify([
+          {
+            id: refId,
+            subject: ticketSubject.trim(),
+            category: ticketCategory,
+            message: ticketMessage.trim(),
+            createdAt: new Date().toISOString(),
+          },
+          ...existing,
+        ])
+      );
+    } catch {}
     setSubmittedTicketId(refId);
     setTicketSubject('');
     setTicketMessage('');
@@ -565,10 +594,10 @@ export function HelpSupportView() {
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col gap-2 text-xs text-emerald-800">
               <div className="flex items-center gap-2 font-bold">
                 <span className="material-symbols-outlined text-base">check_circle</span>
-                <span>Support Request Logged ({submittedTicketId})</span>
+                <span>Support Draft Saved Locally ({submittedTicketId})</span>
               </div>
               <p className="leading-relaxed">
-                Your message has been queued for our Private Tier concierge desk. We typically respond within 4 business hours.
+                This local draft has been saved in your browser session (offline helpdesk mode). For urgent live assistance, email <a className="underline font-semibold" href="mailto:support@personaltracker.app">support@personaltracker.app</a> quoting reference <strong>{submittedTicketId}</strong>.
               </p>
               <button
                 type="button"

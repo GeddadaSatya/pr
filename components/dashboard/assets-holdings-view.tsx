@@ -6,6 +6,7 @@ import { AssetHolding } from '@/lib/types';
 import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 import { EditAssetModal } from '@/components/modals/edit-entry-modal';
+import { toLocalIsoDate } from '@/lib/date-utils';
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   'Liquid Cash & Banking': { bg: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-200' },
@@ -16,11 +17,12 @@ const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string
 };
 
 export function AssetsHoldingsView() {
-  const { assets, addAsset, updateAssetValuation, deleteAsset, privacyMode } = useFinance();
+  const { assets, addAsset, deleteAsset, privacyMode } = useFinance();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<AssetHolding | null>(null);
+  const [pendingDeleteAsset, setPendingDeleteAsset] = useState<AssetHolding | null>(null);
 
   // Form state
   const [name, setName] = useState('');
@@ -61,7 +63,7 @@ export function AssetsHoldingsView() {
       monthlyYield: (val * (rate / 100)) / 12,
       liquidityTier: liquidity,
       accountRef: accountRef || `REF-${Math.floor(1000 + Math.random() * 9000)}`,
-      lastValuationDate: new Date().toISOString().slice(0, 10),
+      lastValuationDate: toLocalIsoDate(),
       notes,
     });
 
@@ -369,7 +371,7 @@ export function AssetsHoldingsView() {
                   <span className="text-slate-300">•</span>
                   <button
                     type="button"
-                    onClick={() => deleteAsset(asset.id)}
+                    onClick={() => setPendingDeleteAsset(asset)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
                     title="Remove Asset"
                   >
@@ -383,6 +385,44 @@ export function AssetsHoldingsView() {
         })
       )}
     </div>
+
+      {/* Delete Asset Confirmation Modal */}
+      {pendingDeleteAsset && (
+        <div className="fixed inset-0 z-60 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full flex flex-col gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-xl">delete_forever</span>
+              </div>
+              <div>
+                <h3 className="font-serif text-base font-bold text-slate-900">Remove Asset Holding?</h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  Are you sure you want to delete <strong>{pendingDeleteAsset.name}</strong> from your portfolio? This updates your Net Worth immediately.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteAsset(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteAsset(pendingDeleteAsset.id);
+                  setPendingDeleteAsset(null);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-xs cursor-pointer"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add Asset Modal */}
       {isAddModalOpen && (
@@ -422,7 +462,7 @@ export function AssetsHoldingsView() {
                   <label className="text-[11px] text-slate-600 uppercase font-semibold">Category</label>
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as any)}
+                    onChange={(e) => setCategory(e.target.value as AssetHolding['category'])}
                     className="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white"
                   >
                     <option value="Liquid Cash & Banking">Liquid Cash &amp; Banking</option>
@@ -474,7 +514,7 @@ export function AssetsHoldingsView() {
                   <label className="text-[11px] text-slate-600 uppercase font-semibold">Liquidity Tier</label>
                   <select
                     value={liquidity}
-                    onChange={(e) => setLiquidity(e.target.value as any)}
+                    onChange={(e) => setLiquidity(e.target.value as AssetHolding['liquidityTier'])}
                     className="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:bg-white"
                   >
                     <option value="Instant">Instant (T+0)</option>

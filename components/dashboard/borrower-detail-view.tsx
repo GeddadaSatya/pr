@@ -12,7 +12,6 @@ import { EditBorrowerModal } from '@/components/modals/edit-entry-modal';
 interface BorrowerDetailViewProps {
   borrower: BorrowerLoan;
   onBack: () => void;
-  onRecordPayment?: (id: string, amount: number) => void;
   initialShowLedger?: boolean;
 }
 
@@ -55,10 +54,9 @@ interface DocumentItem {
 export function BorrowerDetailView({
   borrower,
   onBack,
-  onRecordPayment,
   initialShowLedger = false,
 }: BorrowerDetailViewProps) {
-  const { privacyMode, setActiveTab, recordLoanRepayment, addLoanAdvance, addLoanDocument, borrowers, allBorrowers, mergeBorrowers, unmergeBorrower, openModal, notes, addNote, openNotesForEntity } = useFinance();
+  const { privacyMode, setActiveTab, recordLoanRepayment, addLoanDocument, borrowers, allBorrowers, mergeBorrowers, unmergeBorrower, openModal, notes, addNote, openNotesForEntity } = useFinance();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showMergeAudit, setShowMergeAudit] = useState(false);
   const [showMergeModal, setShowMergeModal] = useState(false);
@@ -68,8 +66,11 @@ export function BorrowerDetailView({
   const [newBorrowerNote, setNewBorrowerNote] = useState('');
   const [pinBorrowerNote, setPinBorrowerNote] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [paymentAmount, setPaymentAmount] = useState('2500');
+  const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
+  const [selectedPayAdvanceId, setSelectedPayAdvanceId] = useState<string>('');
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadDocTitle, setUploadDocTitle] = useState('');
   const [showLedgerView, setShowLedgerView] = useState(initialShowLedger);
@@ -83,22 +84,28 @@ export function BorrowerDetailView({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Dynamic or default borrower metadata
-  const borrowerIdCode = activeBorrower.borrowerId || 'PD-90803';
-  const phoneNumber = activeBorrower.phone || '+91 98765 43210';
-  const addressText = activeBorrower.address || 'Madhapur (C), Sector 2, Cyber Towers, Hyderabad';
-  const totalSanctioned = activeBorrower.totalSanctioned || (activeBorrower.principalAmount * 2.6);
-  const outstandingBalance = activeBorrower.outstandingBalance !== undefined ? activeBorrower.outstandingBalance : activeBorrower.nextDueAmount;
-  const repaymentPacing = activeBorrower.repaymentPacing || `${activeBorrower.progressPercent > 0 ? activeBorrower.progressPercent.toFixed(1) : '90.0'}%`;
-  const lifetimeCollected = activeBorrower.lifetimeCollected || (activeBorrower.principalAmount * 2.5);
+  // Dynamic borrower metadata (never fabricate fake phone/address/multipliers for new borrowers)
+  const borrowerIdCode = activeBorrower.borrowerId || `LN-${activeBorrower.id.slice(0, 6).toUpperCase()}`;
+  const phoneNumber = activeBorrower.phone?.trim() || 'Not provided';
+  const addressText = activeBorrower.address?.trim() || 'No address added yet';
+  const totalSanctioned = activeBorrower.totalSanctioned ?? activeBorrower.principalAmount;
+  const outstandingBalance =
+    activeBorrower.outstandingBalance ??
+    Math.max(0, (activeBorrower.totalReceivable || 0) - (activeBorrower.receivedAmount || 0));
+  const computedProgress =
+    activeBorrower.totalReceivable > 0
+      ? Math.min(100, (activeBorrower.receivedAmount / activeBorrower.totalReceivable) * 100)
+      : 0;
+  const repaymentPacing = `${computedProgress.toFixed(1)}%`;
+  const lifetimeCollected = activeBorrower.lifetimeCollected ?? (activeBorrower.receivedAmount || 0);
 
   // Distribution advances tailored dynamically to borrower
-  const [advances, setAdvances] = useState<AdvanceRow[]>(() => [
+  const [advances] = useState<AdvanceRow[]>(() => [
     {
       id: `adv-${activeBorrower.id}-1`,
       advanceId: `ADV-${activeBorrower.badgeNumber || 1}01`,
-      agent: 'Field Officer (Witnessed)',
-      issueDate: activeBorrower.dateGiven || '14 May 2024',
+      agent: activeBorrower.paymentMode || 'Direct Transfer',
+      issueDate: activeBorrower.dateGiven || 'Today',
       issueAmount: activeBorrower.principalAmount,
       outstandingTotal: Math.max(0, activeBorrower.totalReceivable - activeBorrower.receivedAmount),
       total: activeBorrower.totalReceivable,
@@ -140,130 +147,112 @@ export function BorrowerDetailView({
     const items: RepaymentItem[] = [];
 
     displayAdvances.forEach((adv, advIdx) => {
-      const isPrimary = advIdx === 0;
       const advId = adv.advanceId || activeBorrower.borrowerId || `ADV-${activeBorrower.badgeNumber || 1}01`;
+      const tenure = Math.max(1, adv.tenureMonths || activeBorrower.tenureMonths || 10);
+      const advSanctioned = Math.max(0, adv.issueAmount || activeBorrower.principalAmount || 0);
+      const advTotalRec = Math.max(0, adv.total || adv.issueAmount || 0);
+      const advRemaining = Math.max(0, adv.outstandingTotal ?? 0);
+      const advCollected = Math.max(0, advTotalRec - advRemaining);
 
-      if (isPrimary) {
-        const tenure = Math.max(1, activeBorrower.tenureMonths || 10);
-        const totalRec = Math.max(0, activeBorrower.totalReceivable || activeBorrower.principalAmount || adv.total);
-        const collected = Math.max(0, activeBorrower.receivedAmount || 0);
-        const isBullet =
-          activeBorrower.repaymentMode === 'interest_only_bullet' ||
-          (activeBorrower.contractType || '').toLowerCase().includes('interest-only');
-        const monthlyInt = Math.round((activeBorrower.principalAmount || 0) * ((activeBorrower.interestRate || 0) / 100));
-        const baseAmt = isBullet && monthlyInt > 0 ? monthlyInt : Math.round(totalRec / tenure);
+      const isBullet =
+        advTotalRec > advSanctioned &&
+        (activeBorrower.repaymentMode === 'interest_only_bullet' ||
+          (activeBorrower.contractType || '').toLowerCase().includes('interest-only'));
+      const monthlyInt = Math.round(advSanctioned * ((activeBorrower.interestRate || 0) / 100));
+      const baseAmt = isBullet && monthlyInt > 0 ? monthlyInt : Math.round(advTotalRec / tenure);
 
-        const recordedReps = activeBorrower.repayments || [];
-        const settledOrPartial = recordedReps.filter((r) => r.status === 'Completed' || r.status === 'Partial');
-        const completedCount =
-          settledOrPartial.length > 0
-            ? Math.min(tenure, settledOrPartial.length)
-            : baseAmt > 0
-            ? Math.min(tenure, Math.floor(collected / baseAmt))
-            : 0;
-        const overdueCount = Math.min(
-          Math.max(0, tenure - completedCount),
-          activeBorrower.overdueCount || 0
-        );
-        const baseDueDate = parseDateSafe(activeBorrower.nextDueDate, addMonthsClamped(now, 1));
-        let carryApplied = false;
+      const allRecorded = activeBorrower.repayments || [];
+      const advRecorded = allRecorded.filter((r) =>
+        r.advanceId ? r.advanceId === advId : advIdx === displayAdvances.length - 1
+      );
+      const completedReps = advRecorded.filter((r) => r.status === 'Completed');
+      const partialReps = advRecorded.filter((r) => r.status === 'Partial');
+      const settledOrPartial = advRecorded.filter((r) => r.status === 'Completed' || r.status === 'Partial');
+      const completedCount =
+        completedReps.length > 0
+          ? Math.min(tenure, completedReps.length)
+          : partialReps.length > 0
+          ? 0
+          : advRemaining === 0
+          ? tenure
+          : baseAmt > 0 && advRecorded.length === 0 && displayAdvances.length === 1
+          ? Math.min(tenure, Math.floor(advCollected / baseAmt))
+          : 0;
+      const overdueCount = Math.min(
+        Math.max(0, tenure - completedCount - partialReps.length),
+        advIdx === 0 ? activeBorrower.overdueCount || 0 : 0
+      );
 
-        for (let idx = 0; idx < tenure; idx++) {
-          const num = idx + 1;
-          const repMatch = recordedReps.find((r) => r.installmentNum === num) || settledOrPartial[idx];
-          const isLast = num === tenure;
-          const instAmt = isLast ? Math.max(0, totalRec - baseAmt * (tenure - 1)) : baseAmt;
-          const due = addMonthsClamped(baseDueDate, idx - completedCount - overdueCount);
-          const dueStr = fmtDate(due);
+      const rawDue =
+        adv.nextDueDate && adv.nextDueDate.toLowerCase() !== 'next month'
+          ? adv.nextDueDate
+          : advIdx === 0
+          ? activeBorrower.nextDueDate
+          : undefined;
+      const issuedParsed = parseDateSafe(adv.issueDate, now);
+      const defaultFirstDue = addMonthsClamped(issuedParsed, 1);
+      const firstDueDate = parseDateSafe(rawDue, defaultFirstDue);
+      let carryApplied = false;
 
-          if (repMatch?.status === 'Partial') {
-            const paid = repMatch.paidAmount ?? Math.max(0, instAmt - (repMatch.carryForwardAmount || 0));
-            const cf = repMatch.carryForwardAmount ?? Math.max(0, instAmt - paid);
-            const pd = repMatch.paymentDate || dueStr;
-            items.push({
-              id: `rep-${advId}-${num}`,
-              advanceId: advId,
-              date: pd,
-              sortTime: parseDateSafe(pd, due).getTime(),
-              installmentNumber: num,
-              amount: paid,
-              paidAmount: paid,
-              carryForwardAmount: cf,
-              note: `Paid ₹${paid.toLocaleString('en-IN')} • ₹${cf.toLocaleString('en-IN')} carried forward`,
-              status: 'Partial',
-            });
-          } else if (idx < completedCount) {
-            const pd = repMatch?.paymentDate || dueStr;
-            items.push({
-              id: `rep-${advId}-${num}`,
-              advanceId: advId,
-              date: pd,
-              sortTime: parseDateSafe(pd, due).getTime(),
-              installmentNumber: num,
-              amount: repMatch?.amount || instAmt,
-              status: 'Completed',
-            });
-          } else {
-            const isPastDue = due.getTime() < startOfToday || idx < completedCount + overdueCount;
-            if (isPastDue) {
-              items.push({
-                id: `rep-${advId}-${num}`,
-                advanceId: advId,
-                date: dueStr,
-                sortTime: due.getTime(),
-                installmentNumber: num,
-                amount: instAmt,
-                note: 'Overdue installment',
-                status: 'Overdue',
-              });
-            } else {
-              const carryFwd = !carryApplied ? (activeBorrower.carryForwardAmount || 0) : 0;
-              if (carryFwd > 0) carryApplied = true;
-              const targetDate = idx === completedCount + overdueCount && activeBorrower.nextDueDate
-                ? parseDateSafe(activeBorrower.nextDueDate, due)
-                : due;
-              items.push({
-                id: `rep-${advId}-${num}`,
-                advanceId: advId,
-                date: fmtDate(targetDate),
-                sortTime: targetDate.getTime(),
-                installmentNumber: num,
-                amount: instAmt + carryFwd,
-                carryForwardAmount: carryFwd > 0 ? carryFwd : undefined,
-                note: carryFwd > 0 ? `Includes ₹${carryFwd.toLocaleString('en-IN')} carried forward` : undefined,
-                status: 'Upcoming',
-              });
-            }
-          }
-        }
-      } else {
-        // Secondary advances (active or closed historical advances)
-        const secTenure = Math.max(1, adv.tenureMonths || 8);
-        const secTotal = adv.total || adv.issueAmount || 20000;
-        const secInstAmt = Math.round(secTotal / secTenure);
-        const secCollected = Math.max(0, secTotal - (adv.outstandingTotal || 0));
-        const secPaid = adv.outstandingTotal === 0 ? secTenure : Math.min(secTenure - 1, Math.floor(secCollected / Math.max(1, secInstAmt)));
-        const isExplicitDue = adv.nextDueDate && adv.nextDueDate.toLowerCase() !== 'next month' ? adv.nextDueDate : undefined;
-        const secAnchor = parseDateSafe(isExplicitDue || adv.issueDate, addMonthsClamped(now, 1));
-        const firstDueAnchor = isExplicitDue ? secAnchor : addMonthsClamped(secAnchor, 1);
+      for (let idx = 0; idx < tenure; idx++) {
+        const num = idx + 1;
+        const repMatch = advRecorded.find((r) => r.installmentNum === num) || settledOrPartial[idx];
+        const isLast = num === tenure;
+        const instAmt = isLast ? Math.max(0, advTotalRec - baseAmt * (tenure - 1)) : baseAmt;
+        const due = addMonthsClamped(firstDueDate, idx - completedCount - overdueCount);
+        const dueStr = fmtDate(due);
 
-        for (let idx = 0; idx < secTenure; idx++) {
-          const num = idx + 1;
-          const instDate = addMonthsClamped(firstDueAnchor, idx);
-          const isPaid = idx < secPaid || adv.outstandingTotal === 0;
-          const status: RepaymentItem['status'] = isPaid
-            ? 'Completed'
-            : instDate.getTime() < startOfToday
-            ? 'Overdue'
-            : 'Upcoming';
+        if (repMatch?.status === 'Partial') {
+          const paid = repMatch.paidAmount ?? Math.max(0, instAmt - (repMatch.carryForwardAmount || 0));
+          const cf = repMatch.carryForwardAmount ?? Math.max(0, instAmt - paid);
+          const pd = repMatch.paymentDate || dueStr;
           items.push({
             id: `rep-${advId}-${num}`,
             advanceId: advId,
-            date: fmtDate(instDate),
-            sortTime: instDate.getTime(),
+            date: pd,
+            sortTime: parseDateSafe(pd, due).getTime(),
             installmentNumber: num,
-            amount: secInstAmt,
-            status,
+            amount: paid,
+            paidAmount: paid,
+            carryForwardAmount: cf,
+            note: `Paid ₹${paid.toLocaleString('en-IN')} • ₹${cf.toLocaleString('en-IN')} carried forward`,
+            status: 'Partial',
+          });
+        } else if (idx < completedCount) {
+          const pd = repMatch?.paymentDate || dueStr;
+          items.push({
+            id: `rep-${advId}-${num}`,
+            advanceId: advId,
+            date: pd,
+            sortTime: parseDateSafe(pd, due).getTime(),
+            installmentNumber: num,
+            amount: repMatch?.amount || instAmt,
+            status: 'Completed',
+          });
+        } else if (due.getTime() < startOfToday || idx < completedCount + overdueCount) {
+          items.push({
+            id: `rep-${advId}-${num}`,
+            advanceId: advId,
+            date: dueStr,
+            sortTime: due.getTime(),
+            installmentNumber: num,
+            amount: instAmt,
+            note: 'Overdue installment',
+            status: 'Overdue',
+          });
+        } else {
+          const carryFwd = !carryApplied && advIdx === 0 ? (activeBorrower.carryForwardAmount || 0) : 0;
+          if (carryFwd > 0) carryApplied = true;
+          items.push({
+            id: `rep-${advId}-${num}`,
+            advanceId: advId,
+            date: dueStr,
+            sortTime: due.getTime(),
+            installmentNumber: num,
+            amount: instAmt + carryFwd,
+            carryForwardAmount: carryFwd > 0 ? carryFwd : undefined,
+            note: carryFwd > 0 ? `Includes ₹${carryFwd.toLocaleString('en-IN')} carried forward` : undefined,
+            status: 'Upcoming',
           });
         }
       }
@@ -272,56 +261,50 @@ export function BorrowerDetailView({
     return items;
   }, [displayAdvances, activeBorrower]);
 
-  // Documents
-  const [documents, setDocuments] = useState<DocumentItem[]>([
-    {
-      id: 'doc-1',
-      title: 'Signed Promissory Note',
-      type: 'PDF',
-      size: '2.4 MB',
-      uploadedBy: 'Arjun Sharma (Owner)',
-      uploadDate: '15 May 2024',
-      iconType: 'pdf',
-    },
-    {
-      id: 'doc-2',
-      title: 'Premise & Shop Photo',
-      type: 'JPG',
-      size: '4.2 MB',
-      uploadedBy: 'Rahul Sharma (Field Agent)',
-      uploadDate: '16 May 2024',
-      iconType: 'image',
-    },
-    {
-      id: 'doc-3',
-      title: 'Customer Passport Photo',
-      type: 'PNG',
-      size: '1.1 MB',
-      uploadedBy: 'Rahul Sharma (Field Agent)',
-      uploadDate: '16 May 2024',
-      iconType: 'user',
-    },
-    {
-      id: 'doc-4',
-      title: 'Electricity / Utility Bill',
-      type: 'PDF',
-      size: '850 KB',
-      uploadedBy: 'Rahul Sharma (Field Agent)',
-      uploadDate: '16 May 2024',
-      iconType: 'bill',
-    },
-  ]);
+  // Documents strictly backed by borrower record (empty for new real borrowers)
+  const [uploadedLocalDocs, setUploadedLocalDocs] = useState<DocumentItem[]>(() => activeBorrower.documents || []);
+  const documents = activeBorrower.documents && activeBorrower.documents.length > 0 ? activeBorrower.documents : uploadedLocalDocs;
+
+  const openPaymentModal = () => {
+    const firstOpen = displayAdvances.find((a) => a.outstandingTotal > 0) || displayAdvances[0];
+    const defaultAdvId = firstOpen?.advanceId || '';
+    const maxForTarget = firstOpen ? firstOpen.outstandingTotal : outstandingBalance;
+    const defaultAmt = maxForTarget > 0 ? Math.min(maxForTarget, activeBorrower.nextDueAmount || maxForTarget) : 0;
+    setSelectedPayAdvanceId(defaultAdvId);
+    setPaymentAmount(defaultAmt > 0 ? String(Math.round(defaultAmt)) : '');
+    setPaymentError(null);
+    setIsSubmittingPayment(false);
+    setShowPaymentModal(true);
+  };
 
   const handleRecordPaymentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const amt = parseFloat(paymentAmount) || 0;
-    if (amt <= 0) return;
+    if (isSubmittingPayment) return;
+    const amt = parseFloat(paymentAmount);
+    const targetAdv = displayAdvances.find((a) => a.advanceId === selectedPayAdvanceId) || displayAdvances[0];
+    const maxAllowed = targetAdv ? targetAdv.outstandingTotal : outstandingBalance;
 
-    recordLoanRepayment(activeBorrower.id, amt, 'Direct Repayment');
-    if (onRecordPayment) {
-      onRecordPayment(activeBorrower.id, amt);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPaymentError('Please enter a valid payment amount greater than ₹0.');
+      return;
     }
+    if (maxAllowed <= 0) {
+      setPaymentError('Selected advance has ₹0 remaining balance.');
+      return;
+    }
+    if (amt > maxAllowed) {
+      setPaymentError(`Payment cannot exceed remaining balance of ₹${maxAllowed.toLocaleString('en-IN')}.`);
+      return;
+    }
+
+    setIsSubmittingPayment(true);
+    setPaymentError(null);
+    recordLoanRepayment(activeBorrower.id, amt, paymentNote.trim() || 'Direct Repayment', {
+      advanceId: targetAdv?.advanceId,
+    });
     setShowPaymentModal(false);
+    setPaymentNote('');
+    setIsSubmittingPayment(false);
     showToast(`Successfully recorded payment of ₹${amt.toLocaleString('en-IN')} for ${activeBorrower.name}`);
   };
 
@@ -344,14 +327,14 @@ export function BorrowerDetailView({
       borrowerId: activeBorrower.id,
     });
 
-    setDocuments((prev) => [newDoc, ...prev]);
+    setUploadedLocalDocs((prev) => [newDoc, ...prev]);
     setUploadDocTitle('');
     setShowUploadModal(false);
     showToast(`Uploaded document "${uploadDocTitle}"`);
   };
 
   const handleDeleteDocument = (id: string, title: string) => {
-    setDocuments((prev) => prev.filter((d) => d.id !== id));
+    setUploadedLocalDocs((prev) => prev.filter((d) => d.id !== id));
     showToast(`Deleted "${title}"`);
   };
 
@@ -514,7 +497,7 @@ export function BorrowerDetailView({
 
           <button
             type="button"
-            onClick={() => setShowPaymentModal(true)}
+            onClick={openPaymentModal}
             className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-[0.98]"
           >
             <svg
@@ -652,10 +635,10 @@ export function BorrowerDetailView({
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Primary Contact Verified</span>
-            <span className="text-emerald-600 font-semibold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              KYC Complete
+            <span>{activeBorrower.phone ? 'Primary Contact Listed' : 'Contact Not Added'}</span>
+            <span className={`${documents.length > 0 ? 'text-emerald-600' : 'text-amber-600'} font-semibold flex items-center gap-1`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${documents.length > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              {documents.length > 0 ? `KYC Complete (${documents.length})` : 'KYC Pending'}
             </span>
           </div>
         </div>
@@ -693,11 +676,11 @@ export function BorrowerDetailView({
               <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                 <div
                   className="bg-[#d4af37] h-2.5 rounded-full transition-all duration-500"
-                  style={{ width: `${borrower.progressPercent}%` }}
+                  style={{ width: `${Math.round(computedProgress)}%` }}
                 />
               </div>
               <div className="text-[11px] font-semibold text-[#946c09]">
-                {borrower.progressPercent}% Completed
+                {Math.round(computedProgress)}% Completed
               </div>
             </div>
           </div>
@@ -747,13 +730,23 @@ export function BorrowerDetailView({
               </svg>
             </div>
 
-            {/* Timeline Labels */}
+            {/* Timeline Labels (dynamically derived from actual installment schedule dates) */}
             <div className="flex justify-between text-[10px] text-slate-400 border-t border-slate-100 pt-1.5">
-              <span>Dec 10</span>
-              <span>Dec 22</span>
-              <span>Dec 28</span>
-              <span>Dec 30</span>
-              <span>Nov 18</span>
+              {(() => {
+                const sorted = [...allRepaymentItems].sort((a, b) => a.sortTime - b.sortTime);
+                if (sorted.length === 0) {
+                  return <span>No scheduled installments yet</span>;
+                }
+                const sampleIndices =
+                  sorted.length <= 5
+                    ? sorted.map((_, i) => i)
+                    : [0, Math.floor((sorted.length - 1) * 0.25), Math.floor((sorted.length - 1) * 0.5), Math.floor((sorted.length - 1) * 0.75), sorted.length - 1];
+                return sampleIndices.map((idx, pos) => (
+                  <span key={`${idx}-${pos}`}>
+                    {sorted[idx].date.replace(/,\s*\d{4}$/, '').replace(/\s+\d{4}$/, '')}
+                  </span>
+                ));
+              })()}
             </div>
 
             {/* Legend */}
@@ -805,7 +798,11 @@ export function BorrowerDetailView({
               <AmountDisplay amount={totalSanctioned} privacyMode={privacyMode} size="xl" />
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              2 Closed • <span className="text-slate-800 font-medium">1 Active</span> (3 Advances)
+              {displayAdvances.filter((a) => a.outstandingTotal === 0).length} Closed •{' '}
+              <span className="text-slate-800 font-medium">
+                {displayAdvances.filter((a) => a.outstandingTotal > 0).length} Active
+              </span>{' '}
+              ({displayAdvances.length} {displayAdvances.length === 1 ? 'Advance' : 'Advances'})
             </p>
           </div>
 
@@ -842,9 +839,9 @@ export function BorrowerDetailView({
               ) : (
                 <span className="inline-flex items-baseline gap-1">
                   <span>Paid</span>
-                  <AmountDisplay amount={borrower.receivedAmount} size="xs" />
+                  <AmountDisplay amount={activeBorrower.receivedAmount} size="xs" />
                   <span>of</span>
-                  <AmountDisplay amount={borrower.totalReceivable} size="xs" />
+                  <AmountDisplay amount={activeBorrower.totalReceivable} size="xs" />
                 </span>
               )}
             </div>
@@ -875,7 +872,11 @@ export function BorrowerDetailView({
               {repaymentPacing}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              18 of 20 daily cycles paid <span className="text-slate-700">(0 Overdue)</span>
+              {allRepaymentItems.filter((r) => r.status === 'Completed' || r.status === 'Partial').length} of{' '}
+              {allRepaymentItems.length} installments paid{' '}
+              <span className="text-slate-700">
+                ({allRepaymentItems.filter((r) => r.status === 'Overdue').length} Overdue)
+              </span>
             </p>
           </div>
 
@@ -906,7 +907,10 @@ export function BorrowerDetailView({
               <AmountDisplay amount={lifetimeCollected} privacyMode={privacyMode} size="xl" />
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Tier 1 Prime Customer • <span className="text-emerald-600 font-medium">100% On-Time</span>
+              {activeBorrower.contractType || 'Promissory Ledger'} •{' '}
+              <span className={activeBorrower.status === 'grace' ? 'text-rose-600 font-medium' : 'text-emerald-600 font-medium'}>
+                {activeBorrower.statusLabel || 'Active'}
+              </span>
             </p>
           </div>
         </div>
@@ -1269,8 +1273,8 @@ export function BorrowerDetailView({
                     n.linkedEntityLabel?.toLowerCase().includes(activeBorrower.name.toLowerCase()))
               ).length === 0 && (
                 <div className="p-3 bg-amber-50/40 border-l-2 border-[#d4af37] rounded-r-lg">
-                  <div className="text-xs text-slate-700 leading-relaxed">
-                    {activeBorrower.noteText || 'Visited by Rahul Sharma (Agent) - Promised to pay on schedule.'}
+                  <div className="text-xs text-slate-600 leading-relaxed">
+                    {activeBorrower.noteText || 'No follow-up notes recorded yet for this borrower.'}
                   </div>
                 </div>
               )}
@@ -1404,7 +1408,14 @@ export function BorrowerDetailView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {documents.map((doc) => (
+              {documents.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-8 px-5 text-center text-xs text-slate-400">
+                    No KYC or collateral documents uploaded for this borrower yet.
+                  </td>
+                </tr>
+              ) : (
+                documents.map((doc) => (
                 <tr key={doc.id} className="hover:bg-slate-50/50 transition">
                   <td className="py-3 px-5">
                     <div className="flex items-center space-x-3">
@@ -1567,7 +1578,8 @@ export function BorrowerDetailView({
                     </div>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -1594,20 +1606,56 @@ export function BorrowerDetailView({
             <form onSubmit={handleRecordPaymentSubmit} className="mt-4 flex flex-col gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-slate-600 uppercase">Borrower</label>
-                <div className="text-sm font-bold text-slate-900 mt-0.5">{borrower.name}</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">{activeBorrower.name}</div>
               </div>
+
+              {displayAdvances.length > 1 && (
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600 uppercase">Target Advance</label>
+                  <select
+                    value={selectedPayAdvanceId}
+                    onChange={(e) => {
+                      const advId = e.target.value;
+                      setSelectedPayAdvanceId(advId);
+                      setPaymentError(null);
+                      const chosen = displayAdvances.find((a) => a.advanceId === advId);
+                      if (chosen) {
+                        setPaymentAmount(String(Math.round(chosen.outstandingTotal)));
+                      }
+                    }}
+                    className="w-full h-10 mt-1 px-3 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
+                  >
+                    {displayAdvances.map((adv) => (
+                      <option key={adv.id} value={adv.advanceId} disabled={adv.outstandingTotal <= 0}>
+                        {adv.advanceId} (Remaining: ₹{adv.outstandingTotal.toLocaleString('en-IN')})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="text-[11px] font-semibold text-slate-600 uppercase">Payment Amount (₹)</label>
                 <input
                   type="number"
+                  min={1}
+                  step="any"
                   value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  onChange={(e) => {
+                    setPaymentAmount(e.target.value);
+                    setPaymentError(null);
+                  }}
                   className="w-full h-10 mt-1 px-3 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#d4af37]"
                   placeholder="Enter amount"
                   required
                 />
               </div>
+
+              {paymentError && (
+                <div className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                  {paymentError}
+                </div>
+              )}
 
               <div>
                 <label className="text-[11px] font-semibold text-slate-600 uppercase">Note / Settlement Method</label>
@@ -1630,9 +1678,10 @@ export function BorrowerDetailView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 shadow-xs transition cursor-pointer active:scale-[0.98]"
+                  disabled={isSubmittingPayment}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#f7d046] hover:bg-[#ecc135] text-[#0f172a] border border-[#d4af37]/30 shadow-xs transition cursor-pointer active:scale-[0.98] disabled:opacity-50"
                 >
-                  Confirm Payout Record
+                  {isSubmittingPayment ? 'Recording...' : 'Confirm Payout Record'}
                 </button>
               </div>
             </form>

@@ -58,14 +58,6 @@ function groupNotesByCategory(items: NoteItem[]) {
   }));
 }
 
-const FILTER_CHIPS: { id: FilterChip; label: string; icon?: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'loan_followup', label: 'Loan Follow-ups' },
-  { id: 'bill_tax', label: 'Bills & Tax' },
-  { id: 'ledger_notes', label: 'Ledger Notes' },
-  { id: 'alerts', label: 'Alerts', icon: 'notifications' },
-];
-
 interface AutoFeedNote {
   id: string;
   title: string;
@@ -107,13 +99,16 @@ function NotesBody({ isMobileSheet = false, onCloseSheet }: NotesBodyProps) {
 
   useEffect(() => {
     if (!notesPreFilter) return;
-    if (notesPreFilter.category) {
-      setActiveFilter(notesPreFilter.category);
-    }
-    if (notesPreFilter.entityName !== undefined) {
-      setSelectedEntity(notesPreFilter.entityName);
-    }
-    setNotesPreFilter(null);
+    const id = setTimeout(() => {
+      if (notesPreFilter.category) {
+        setActiveFilter(notesPreFilter.category);
+      }
+      if (notesPreFilter.entityName !== undefined) {
+        setSelectedEntity(notesPreFilter.entityName);
+      }
+      setNotesPreFilter(null);
+    }, 0);
+    return () => clearTimeout(id);
   }, [notesPreFilter, setNotesPreFilter]);
 
   // Composer Modal state
@@ -374,13 +369,6 @@ function NotesBody({ isMobileSheet = false, onCloseSheet }: NotesBodyProps) {
     setIsComposerOpen(false);
   };
 
-  const getTabForEntity = (type?: NoteLinkedEntityType) => {
-    if (type === 'borrower') return 'lending';
-    if (type === 'payable') return 'payables';
-    if (type === 'asset') return 'assets';
-    return 'expenses';
-  };
-
   return (
     <div className="flex flex-col gap-4 md:gap-5">
       {/* Header */}
@@ -436,7 +424,7 @@ function NotesBody({ isMobileSheet = false, onCloseSheet }: NotesBodyProps) {
       )}
 
       {/* Filter Bar (Categories + Source + Columns/Rows Switcher) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-2.5 flex flex-col gap-2.5 shadow-2xs">
+      <div data-tour="notes-toolbar" className="bg-white rounded-2xl border border-slate-200/80 p-2.5 flex flex-col gap-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0 no-scrollbar">
             <button

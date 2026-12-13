@@ -18,7 +18,8 @@ export function CommandStrip() {
 
   // On client load, pick a fresh dynamic greeting from the 120+ greetings & 100+ mottos pool
   useEffect(() => {
-    setGreeting(getRandomGreeting(firstName));
+    const id = setTimeout(() => setGreeting(getRandomGreeting(firstName)), 0);
+    return () => clearTimeout(id);
   }, [firstName]);
 
   const handleShuffleGreeting = () => {

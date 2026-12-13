@@ -11,6 +11,7 @@ const TOUR_ORDER = [
   'payables',
   'lending',
   'assets',
+  'notes',
   'privacy',
   'help-support',
   'release-notes',
@@ -94,6 +95,10 @@ export function InteractiveTourOverlay() {
       if (!voiceEnabled) return;
 
       const reqId = speechReqRef.current;
+      if (!audioUrl) {
+        speakWithFallback(fallbackText, lang, reqId);
+        return;
+      }
       try {
         const audio = new Audio(audioUrl);
         audioRef.current = audio;
@@ -168,21 +173,24 @@ export function InteractiveTourOverlay() {
     });
   }, []);
 
-  // Reset step index and switch tab when a tour starts
+  // Reset step index and switch tab cleanly inside micro-timer when a tour changes
   useEffect(() => {
-    if (!activeTourId) {
-      clearTargetHighlight();
-      stopAudio();
-      setPopoverPos((p) => ({ ...p, visible: false }));
-      return;
-    }
+    const id = setTimeout(() => {
+      if (!activeTourId) {
+        clearTargetHighlight();
+        stopAudio();
+        setPopoverPos((p) => ({ ...p, visible: false }));
+        return;
+      }
 
-    const tour = MODULE_TOURS[activeTourId];
-    if (!tour) return;
+      const tour = MODULE_TOURS[activeTourId];
+      if (!tour) return;
 
-    setCompletionTourId(null);
-    setStepIndex(0);
-    setActiveTab(tour.tab);
+      setCompletionTourId(null);
+      setStepIndex(0);
+      setActiveTab(tour.tab);
+    }, 0);
+    return () => clearTimeout(id);
   }, [activeTourId, setActiveTab, clearTargetHighlight, stopAudio]);
 
   // Highlight target element & play narration when step or language changes
@@ -190,7 +198,7 @@ export function InteractiveTourOverlay() {
     if (!activeTourId || !currentTour || !currentStep) return;
 
     clearTargetHighlight();
-    setPopoverPos((p) => ({ ...p, visible: false }));
+    const hideTimer = setTimeout(() => setPopoverPos((p) => ({ ...p, visible: false })), 0);
 
     let attempts = 0;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -231,6 +239,7 @@ export function InteractiveTourOverlay() {
     locateAndHighlight();
 
     return () => {
+      clearTimeout(hideTimer);
       if (pollTimer) clearTimeout(pollTimer);
       if (posTimer) clearTimeout(posTimer);
     };

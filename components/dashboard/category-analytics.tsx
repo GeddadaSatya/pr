@@ -274,8 +274,10 @@ export function CategoryAnalytics() {
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <span
-                        className="font-label-numeric text-xs font-bold"
-                        style={{ color: cat.color === '#0f172a' ? '#334155' : cat.color }}
+                        className={`font-label-numeric text-xs font-bold ${
+                          cat.color === '#0f172a' ? 'text-slate-700 dark:text-blue-400' : ''
+                        }`}
+                        style={cat.color === '#0f172a' ? undefined : { color: cat.color }}
                       >
                         {cat.percent}%
                       </span>
@@ -511,8 +513,10 @@ export function CategoryAnalytics() {
                             </span>
                           </div>
                           <span
-                            className="text-xs font-bold shrink-0"
-                            style={{ color: cat.color === '#0f172a' ? '#334155' : cat.color }}
+                            className={`text-xs font-bold shrink-0 ${
+                              cat.color === '#0f172a' ? 'text-slate-700 dark:text-blue-400' : ''
+                            }`}
+                            style={cat.color === '#0f172a' ? undefined : { color: cat.color }}
                           >
                             {cat.percent}%
                           </span>

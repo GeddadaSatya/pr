@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
+import Image from 'next/image';
 import { useFinance } from '@/components/context/finance-context';
 import { uploadReceiptImage } from '@/lib/supabase/storage';
 import { LedgerType, BorrowerLoan } from '@/lib/types';
+import { toLocalIsoDate } from '@/lib/date-utils';
+import { parseDaysAway } from '@/lib/due-aggregator';
 
 function getOneMonthFromTodayIso(): string {
   const now = new Date();
@@ -15,15 +18,23 @@ function getOneMonthFromTodayIso(): string {
 }
 
 export function TransactionModal() {
-  const { isModalOpen, modalType, closeModal, addExpense, addPayable, addBorrower, addAdvanceToBorrower, borrowers, addPeerReceivable, addNote, modalInitialData } = useFinance();
+  const { isModalOpen, modalType, modalInitialData } = useFinance();
+  if (!isModalOpen) return null;
+  const modalKey = `${modalType}-${modalInitialData?.loanPrefill?.borrowerId || ''}-${modalInitialData?.title || ''}`;
+  return <TransactionModalBody key={modalKey} />;
+}
 
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [type, setType] = useState<LedgerType>('expense');
-  const [category, setCategory] = useState('Dining');
+function TransactionModalBody() {
+  const { modalType, closeModal, addExpense, addPayable, addBorrower, addAdvanceToBorrower, borrowers, addPeerReceivable, addNote, modalInitialData } = useFinance();
+  const prefill = modalInitialData?.loanPrefill;
+
+  const [title, setTitle] = useState(prefill?.borrowerName || modalInitialData?.title || '');
+  const [amount, setAmount] = useState(modalInitialData?.amount || '');
+  const [type, setType] = useState<LedgerType>(modalType);
+  const [category, setCategory] = useState(modalInitialData?.category || 'Dining');
   const [paidWith, setPaidWith] = useState('HDFC Bank Regalia Gold');
-  const [dueDate, setDueDate] = useState('');
-  const [loanContact, setLoanContact] = useState('');
+  const [dueDate, setDueDate] = useState(modalType === 'loan' ? getOneMonthFromTodayIso() : '');
+  const [loanContact, setLoanContact] = useState(prefill?.borrowerPhone || '');
   const [loanPaymentMode, setLoanPaymentMode] = useState('Bank / UPI Transfer');
   const [loanRate, setLoanRate] = useState('1.5');
   const [loanInterestType, setLoanInterestType] = useState('Simple Monthly');
@@ -32,44 +43,13 @@ export function TransactionModal() {
   const [pinToNotes, setPinToNotes] = useState(false);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
-  const [selectedBorrowerId, setSelectedBorrowerId] = useState<string | null>(null);
+  const [selectedBorrowerId, setSelectedBorrowerId] = useState<string | null>(prefill?.borrowerId || null);
   const [showBorrowerDropdown, setShowBorrowerDropdown] = useState(false);
-  const [duplicateChoice, setDuplicateChoice] = useState<'unset' | 'club' | 'separate'>('unset');
+  const [duplicateChoice, setDuplicateChoice] = useState<'unset' | 'club' | 'separate'>(prefill?.borrowerId ? 'club' : 'unset');
   const [showSubmitDuplicateConfirm, setShowSubmitDuplicateConfirm] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-
-  // Sync internal type state with modalType prop whenever it opens
-  useEffect(() => {
-    if (isModalOpen) {
-      const prefill = modalInitialData?.loanPrefill;
-      setType(modalType);
-      setTitle(prefill?.borrowerName || modalInitialData?.title || '');
-      setAmount(modalInitialData?.amount || '');
-      if (modalInitialData?.category) {
-        setCategory(modalInitialData.category);
-      } else {
-        setCategory('Dining');
-      }
-      setNoteText('');
-      setDueDate(modalType === 'loan' ? getOneMonthFromTodayIso() : '');
-      setLoanContact(prefill?.borrowerPhone || '');
-      setLoanPaymentMode('Bank / UPI Transfer');
-      setLoanRate('1.5');
-      setLoanInterestType('Simple Monthly');
-      setLoanDuration('12');
-      setPinToNotes(false);
-      setReceiptPreview(null);
-      setSavedFeedback(false);
-      setSelectedBorrowerId(prefill?.borrowerId || null);
-      setShowBorrowerDropdown(false);
-      setDuplicateChoice(prefill?.borrowerId ? 'club' : 'unset');
-      setShowSubmitDuplicateConfirm(false);
-    }
-  }, [isModalOpen, modalType, modalInitialData]);
-
-  if (!isModalOpen) return null;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -97,7 +77,7 @@ export function TransactionModal() {
     if (!title || numAmount <= 0) return;
 
     const today = new Date();
-    const todayKey = today.toISOString().slice(0, 10);
+    const todayKey = toLocalIsoDate(today);
     const todayGroup = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
     const trimmedNote = noteText.trim();
@@ -115,12 +95,24 @@ export function TransactionModal() {
         dateGroup: todayGroup,
       });
     } else if (type === 'due') {
+      const daysAway = parseDaysAway(dueDate);
+      const isUrgentDue = daysAway !== null && daysAway <= 3;
       addPayable({
         creditorName: title,
         invoiceNote: trimmedNote || 'Pending bill / Due payment',
         amount: numAmount,
         dueDate: dueDate || 'Due soon',
-        urgencyBadge: 'Manual Entry',
+        urgencyBadge:
+          daysAway === null
+            ? 'Manual Entry'
+            : daysAway < 0
+            ? 'Overdue'
+            : daysAway === 0
+            ? 'Due Today'
+            : isUrgentDue
+            ? `Due in ${daysAway}d`
+            : 'Scheduled',
+        statusLabel: isUrgentDue ? 'Due Soon' : 'Scheduled',
       });
     } else if (type === 'loan') {
       const words = title.trim().split(' ').filter(Boolean);
@@ -128,15 +120,21 @@ export function TransactionModal() {
         words.length > 1
           ? `${words[0][0]}${words[1][0]}`.toUpperCase()
           : (words[0] || 'LN').slice(0, 2).toUpperCase();
-      const rate = parseFloat(loanRate) || 1.5;
-      const duration = parseInt(loanDuration, 10) || 12;
+      const parsedRate = parseFloat(loanRate);
+      const rate = Number.isFinite(parsedRate) && parsedRate >= 0 ? parsedRate : 1.5;
+      const parsedDur = parseInt(loanDuration, 10);
+      const duration = Number.isFinite(parsedDur) && parsedDur >= 1 ? parsedDur : 12;
       const monthlyInterest = numAmount * (rate / 100);
       const isCompound = loanInterestType === 'Compound Monthly';
       const totalExpected = isCompound
         ? Math.round(numAmount * Math.pow(1 + rate / 100, duration))
         : Math.round(numAmount + monthlyInterest * duration);
       const isBullet = loanInterestType === 'Interest-Only Monthly (Principal at End)';
-      const firstDueAmount = isBullet && duration === 1 ? numAmount + monthlyInterest : monthlyInterest;
+      const firstDueAmount = isBullet
+        ? duration === 1
+          ? numAmount + monthlyInterest
+          : monthlyInterest
+        : Math.round(totalExpected / duration);
 
       const exactMatch = borrowers.find(
         (b) => b.name.trim().toLowerCase() === title.trim().toLowerCase()
@@ -222,8 +220,8 @@ export function TransactionModal() {
         isAlertOn: false,
         isArchived: false,
         dueDate: dueDate || undefined,
-        linkedEntityType: type === 'due' ? 'payable' : type === 'loan' ? 'borrower' : 'expense',
-        linkedEntityLabel: `${title} • ${type === 'due' ? 'Payable' : type === 'loan' ? 'Loan' : 'Expense'}`,
+        linkedEntityType: type === 'due' ? 'payable' : type === 'loan' || type === 'receive' ? 'borrower' : 'expense',
+        linkedEntityLabel: `${title} • ${type === 'due' ? 'Payable' : type === 'loan' ? 'Loan' : type === 'receive' ? 'Friend Advance' : 'Expense'}`,
       });
     }
 
@@ -735,9 +733,11 @@ export function TransactionModal() {
             ) : (
               <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center gap-3">
-                  <img
+                  <Image
                     src={receiptPreview}
                     alt="Receipt preview"
+                    width={48}
+                    height={48}
                     className="w-12 h-12 object-cover rounded border border-slate-200"
                   />
                   <div className="flex flex-col">

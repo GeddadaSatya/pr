@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { useFinance } from '@/components/context/finance-context';
-import { formatCurrency } from '@/lib/utils';
 
 export function PayablesLoansHub() {
   const { payables, loans, recordPayout, privacyMode, openModal } = useFinance();

@@ -30,7 +30,6 @@ function InstantViewBody({
     expenses,
     assets,
     privacyMode,
-    isDemoSession,
     settlePayable,
     recordLoanRepayment,
     settlePeerReceivables,
@@ -38,7 +37,7 @@ function InstantViewBody({
     setActiveTab,
   } = useFinance();
 
-  const [horizon, setHorizon] = useState<HorizonFilter>('today');
+  const [horizon, setHorizon] = useState<HorizonFilter>('week');
   const [radarOpen, setRadarOpen] = useState<boolean>(!isMobileSheet);
   const [settleTarget, setSettleTarget] = useState<CombinedSettleTarget | null>(null);
 
@@ -137,7 +136,6 @@ function InstantViewBody({
       : assets.reduce((sum, a) => sum + a.valuation, 0);
   }, [assets]);
 
-  const isCovered = instantCashTotal >= toPayTotal;
   const coverageRatio =
     toPayTotal > 0 ? (instantCashTotal / toPayTotal).toFixed(1) : '∞';
 
@@ -163,33 +161,35 @@ function InstantViewBody({
   const maxDays = horizon === 'today' ? 1 : horizon === '48h' ? 3 : 7;
 
   const visiblePayables = useMemo(() => {
-    const filtered = pendingPayables.filter((p) => {
+    return pendingPayables.filter((p) => {
       const days = parseDaysAway(p.fullDueDate || p.dueDate);
       if (days === null) return horizon === 'week';
       return days <= maxDays;
     });
-    if (filtered.length > 0) return filtered;
-    return isDemoSession
-      ? horizon === 'today'
-        ? pendingPayables.slice(0, 1)
-        : pendingPayables
-      : [];
-  }, [pendingPayables, horizon, maxDays, isDemoSession]);
+  }, [pendingPayables, horizon, maxDays]);
 
   const visibleCollections = useMemo(() => {
-    const filtered = collectionItems.filter((c) => {
+    return collectionItems.filter((c) => {
       if (c.kind === 'peer') return true;
       const days = parseDaysAway(c.dueDateRaw || c.statusTag);
       if (days === null) return c.isUrgent || horizon === 'week';
       return days <= maxDays;
     });
-    if (filtered.length > 0) return filtered;
-    return isDemoSession
-      ? horizon === 'today'
-        ? collectionItems.slice(0, 2)
-        : collectionItems
-      : [];
-  }, [collectionItems, horizon, maxDays, isDemoSession]);
+  }, [collectionItems, horizon, maxDays]);
+
+  const horizonCollectTotal = useMemo(
+    () => visibleCollections.reduce((sum, item) => sum + item.amount, 0),
+    [visibleCollections]
+  );
+
+  const horizonPayTotal = useMemo(
+    () => visiblePayables.reduce((sum, p) => sum + p.amount, 0),
+    [visiblePayables]
+  );
+
+  const horizonCovered = instantCashTotal >= horizonPayTotal;
+  const horizonCoverageRatio =
+    horizonPayTotal > 0 ? (instantCashTotal / horizonPayTotal).toFixed(1) : null;
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
@@ -248,15 +248,15 @@ function InstantViewBody({
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
-              {isMobileSheet ? 'To Collect' : 'To Collect Today'}
+              {isMobileSheet ? 'To Collect' : horizon === 'today' ? 'To Collect (Today)' : horizon === '48h' ? 'To Collect (48h)' : 'To Collect (Week)'}
             </span>
             <span className="w-2 h-2 rounded-full bg-slate-900 shrink-0" />
           </div>
           <div className={`${isMobileSheet ? 'text-base' : 'text-2xl'} font-serif font-bold text-slate-900 mt-1.5`}>
-            {formatMoney(toCollectTotal)}
+            {formatMoney(horizonCollectTotal)}
           </div>
           <p className="text-[10.5px] md:text-[11px] text-slate-500 mt-1 truncate">
-            {collectionItems.length} pending {collectionItems.length === 1 ? 'item' : 'items'}
+            {visibleCollections.length} matching • {formatMoney(toCollectTotal)} total pending
           </p>
         </div>
 
@@ -269,15 +269,15 @@ function InstantViewBody({
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] md:text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
-              {isMobileSheet ? 'To Pay' : 'To Pay Today / Urgent'}
+              {isMobileSheet ? 'To Pay' : horizon === 'today' ? 'To Pay (Today)' : horizon === '48h' ? 'To Pay (48h)' : 'To Pay (Week)'}
             </span>
             <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
           </div>
           <div className={`${isMobileSheet ? 'text-base' : 'text-2xl'} font-serif font-bold text-red-600 mt-1.5`}>
-            {formatMoney(toPayTotal)}
+            {formatMoney(horizonPayTotal)}
           </div>
           <p className="text-[10.5px] md:text-[11px] text-slate-500 mt-1 truncate">
-            {pendingPayables.length} upcoming {pendingPayables.length === 1 ? 'bill' : 'bills'}
+            {visiblePayables.length} in window • {formatMoney(toPayTotal)} total bills
           </p>
         </div>
 
@@ -295,12 +295,12 @@ function InstantViewBody({
             {!isMobileSheet && (
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  isCovered
+                  horizonCovered
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : 'bg-red-50 text-red-700 border border-red-200'
                 }`}
               >
-                {isCovered ? 'Covered' : 'Shortfall'}
+                {horizonCovered ? 'Covered' : 'Shortfall'}
               </span>
             )}
           </div>
@@ -308,7 +308,9 @@ function InstantViewBody({
             {formatMoney(instantCashTotal)}
           </div>
           <p className="text-[10.5px] md:text-[11px] text-slate-500 mt-1 truncate">
-            {isMobileSheet ? (isCovered ? '✓ Covered' : 'Shortfall') : `${coverageRatio}x obligation coverage`}
+            {isMobileSheet
+              ? (horizonCovered ? '✓ Covered' : 'Shortfall')
+              : `${horizonCoverageRatio ? `${horizonCoverageRatio}x window` : 'No dues in window'} • ${coverageRatio}x overall`}
           </p>
         </div>
       </div>
@@ -324,13 +326,15 @@ function InstantViewBody({
             Bills &amp; Payables Due Soon
           </button>
           <span className="text-[11px] font-semibold text-slate-400">
-            {pendingPayables.length} Items • Money Going Out
+            {visiblePayables.length} in window ({pendingPayables.length} total) • Money Going Out
           </span>
         </div>
 
         {visiblePayables.length === 0 ? (
           <div className="py-5 text-center text-xs text-slate-500">
-            All upcoming bills and dues are settled!
+            {pendingPayables.length === 0
+              ? 'All upcoming bills and dues are settled!'
+              : `No bills due ${horizon === 'today' ? 'today' : 'within this window'} (${pendingPayables.length} scheduled later).`}
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -389,7 +393,7 @@ function InstantViewBody({
               Collections &amp; Interest Due Today
             </button>
             <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
-              {collectionItems.length}
+              {visibleCollections.length}
             </span>
           </div>
           <span className="text-[11px] font-semibold text-slate-400">Money Coming In</span>
@@ -397,7 +401,9 @@ function InstantViewBody({
 
         {visibleCollections.length === 0 ? (
           <div className="py-5 text-center text-xs text-slate-500">
-            No interest or advances pending collection today.
+            {collectionItems.length === 0
+              ? 'No interest or advances pending collection today.'
+              : `No collections due in this window (${collectionItems.length} total pending).`}
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -599,7 +605,13 @@ function InstantViewBody({
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Upcoming Loan Collections
               </div>
-              {collectionItems.slice(0, 3).map((c) => (
+              {collectionItems
+                .filter((c) => {
+                  const days = parseDaysAway(c.dueDateRaw || c.statusTag);
+                  return days === null ? c.isUrgent : days <= 7;
+                })
+                .slice(0, 3)
+                .map((c) => (
                 <div
                   key={`radar-c-${c.id}`}
                   onClick={() => navigateAndClose(c.kind === 'loan' ? 'lending' : 'overview')}
@@ -622,7 +634,13 @@ function InstantViewBody({
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Upcoming Bills &amp; Payables
               </div>
-              {pendingPayables.slice(0, 3).map((p) => (
+              {pendingPayables
+                .filter((p) => {
+                  const days = parseDaysAway(p.fullDueDate || p.dueDate);
+                  return days === null || days <= 7;
+                })
+                .slice(0, 3)
+                .map((p) => (
                 <div
                   key={`radar-p-${p.id}`}
                   onClick={() => navigateAndClose('payables')}

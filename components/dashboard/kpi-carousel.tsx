@@ -2,7 +2,6 @@
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useFinance } from '@/components/context/finance-context';
-import { formatCurrency } from '@/lib/utils';
 
 export function KpiCarousel() {
   const { privacyMode, payables, loans, expenses, assets, setActiveTab } = useFinance();
@@ -50,23 +49,35 @@ export function KpiCarousel() {
   };
 
   // Dynamic calculations
-  const totalPayables = payables
-    .filter((p) => p.status === 'pending')
-    .reduce((sum, p) => sum + p.amount, 0);
+  const pendingPayablesList = payables.filter((p) => p.status === 'pending');
+  const totalPayables = pendingPayablesList.reduce((sum, p) => sum + p.amount, 0);
 
-  const totalLoans = loans
-    .filter((l) => l.status === 'active')
-    .reduce((sum, l) => sum + l.principalAmount, 0);
+  const activeLoansList = loans.filter((l) => l.status === 'active');
+  const totalLoans = activeLoansList.reduce((sum, l) => sum + l.principalAmount, 0);
 
-  const totalYield = loans
-    .filter((l) => l.status === 'active')
-    .reduce((sum, l) => sum + (l.monthlyInterest || 0), 0);
+  const totalYield = activeLoansList.reduce((sum, l) => sum + (l.monthlyInterest || 0), 0);
 
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
   const totalPropertyAssets = assets.reduce((sum, a) => sum + a.valuation, 0);
+  const liquidAssetsTotal = assets
+    .filter((a) => a.liquidityTier === 'Instant' || a.liquidityTier === 'T+1')
+    .reduce((sum, a) => sum + a.valuation, 0);
+  const liquidityPct =
+    totalPropertyAssets > 0 ? ((liquidAssetsTotal / totalPropertyAssets) * 100).toFixed(1) : '0.0';
   const monthlyBudget = 9500;
   const expensePercentage = Math.min(Math.round((totalExpenses / monthlyBudget) * 100), 100);
   const remainingBudget = Math.max(monthlyBudget - totalExpenses, 0);
+
+  const splitMoneyParts = (val: number) => {
+    const totalCents = Math.round(Math.abs(val) * 100);
+    const whole = Math.floor(totalCents / 100).toLocaleString('en-IN');
+    const dec = String(totalCents % 100).padStart(2, '0');
+    return { whole, dec };
+  };
+  const assetsParts = splitMoneyParts(totalPropertyAssets);
+  const payablesParts = splitMoneyParts(totalPayables);
+  const loansParts = splitMoneyParts(totalLoans);
+  const expensesParts = splitMoneyParts(totalExpenses);
 
   return (
     <div className="w-full flex flex-col gap-2">
@@ -126,9 +137,11 @@ export function KpiCarousel() {
               <span className="font-label-caps text-[11px] uppercase text-slate-500">Total Property &amp; Assets</span>
               <div className="flex items-baseline mt-1">
                 <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-slate-900 font-semibold tracking-tight">
-                  {privacyMode ? '••••••' : `₹${Math.floor(totalPropertyAssets).toLocaleString('en-IN')}`}
+                  {privacyMode ? '••••••' : `₹${assetsParts.whole}`}
                 </span>
-                <span className="font-label-numeric text-xs text-slate-500 font-medium">{privacyMode ? '' : '.00'}</span>
+                <span className="font-label-numeric text-xs text-slate-500 font-medium">
+                  {privacyMode ? '' : `.${assetsParts.dec}`}
+                </span>
               </div>
             </div>
             <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-[#735c00]">
@@ -138,7 +151,7 @@ export function KpiCarousel() {
           <div className="flex flex-col gap-2">
             <div className="flex justify-between text-xs">
               <span className="text-slate-500">Liquidity Reserve</span>
-              <span className="font-label-numeric font-semibold text-slate-800">74.2%</span>
+              <span className="font-label-numeric font-semibold text-slate-800">{liquidityPct}%</span>
             </div>
             {/* Fine Breakdown Bar */}
             <div className="w-full h-1.5 rounded-full bg-slate-100 flex overflow-hidden">
@@ -157,33 +170,35 @@ export function KpiCarousel() {
               <div className="flex items-center gap-2">
                 <span className="font-label-caps text-[11px] uppercase text-slate-500">Money You Owe (Debts)</span>
                 <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-label-caps text-[10px] font-bold">
-                  {payables.length} Due Soon
+                  {pendingPayablesList.length} Due Soon
                 </span>
               </div>
               <div className="flex items-baseline mt-1">
                 <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-red-700 font-semibold tracking-tight">
-                  {privacyMode ? '••••••' : `₹${totalPayables.toLocaleString('en-IN')}`}
+                  {privacyMode ? '••••••' : `₹${payablesParts.whole}`}
                 </span>
-                <span className="font-label-numeric text-xs text-red-500 font-medium">{privacyMode ? '' : '.00'}</span>
+                <span className="font-label-numeric text-xs text-red-500 font-medium">
+                  {privacyMode ? '' : `.${payablesParts.dec}`}
+                </span>
               </div>
             </div>
             <div className="w-8 h-8 rounded-lg bg-red-50 flex items-center justify-center text-red-600">
               <span className="material-symbols-outlined text-lg">credit_card_off</span>
             </div>
           </div>
-          {payables.length > 0 ? (
+          {pendingPayablesList.length > 0 ? (
             <div className="flex flex-col gap-1.5 bg-slate-50 p-2.5 rounded-lg">
               <div className="flex justify-between items-center text-xs">
                 <span className="text-slate-800 font-medium truncate">
-                  Upcoming: {payables[0].creditorName}
+                  Upcoming: {pendingPayablesList[0].creditorName}
                 </span>
                 <span className="font-label-numeric text-red-700 font-semibold">
-                  {privacyMode ? '••••' : `₹${payables[0].amount.toLocaleString('en-IN')}`}
+                  {privacyMode ? '••••' : `₹${pendingPayablesList[0].amount.toLocaleString('en-IN')}`}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                 <span className="material-symbols-outlined text-xs text-red-600">schedule</span>
-                <span>Due: {payables[0].dueDate || 'Upcoming'}</span>
+                <span>Due: {pendingPayablesList[0].dueDate || 'Upcoming'}</span>
               </div>
             </div>
           ) : (
@@ -208,9 +223,11 @@ export function KpiCarousel() {
               </div>
               <div className="flex items-baseline mt-1">
                 <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-slate-900 font-semibold tracking-tight">
-                  {privacyMode ? '••••••' : `₹${totalLoans.toLocaleString('en-IN')}`}
+                  {privacyMode ? '••••••' : `₹${loansParts.whole}`}
                 </span>
-                <span className="font-label-numeric text-xs text-slate-500 font-medium">{privacyMode ? '' : '.00'}</span>
+                <span className="font-label-numeric text-xs text-slate-500 font-medium">
+                  {privacyMode ? '' : `.${loansParts.dec}`}
+                </span>
               </div>
             </div>
             <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700">
@@ -220,8 +237,8 @@ export function KpiCarousel() {
           <div className="flex items-center justify-between text-xs text-slate-600">
             <span>Average Interest Rate</span>
             <span className="font-semibold text-slate-900 font-label-numeric">
-              {loans.length > 0
-                ? `${(loans.reduce((acc, l) => acc + (l.interestRateAnnual || 0), 0) / loans.length).toFixed(1)}% p.a.`
+              {activeLoansList.length > 0
+                ? `${(activeLoansList.reduce((acc, l) => acc + (l.interestRateAnnual || 0), 0) / activeLoansList.length).toFixed(1)}% p.a.`
                 : '0.0% p.a.'}
             </span>
           </div>
@@ -235,9 +252,11 @@ export function KpiCarousel() {
               <span className="font-label-caps text-[11px] uppercase text-slate-500">This Month&apos;s Expenses</span>
               <div className="flex items-baseline mt-1">
                 <span className="font-headline-lg-mobile md:font-headline-lg font-serif text-slate-900 font-semibold tracking-tight">
-                  {privacyMode ? '••••••' : `₹${Math.floor(totalExpenses).toLocaleString('en-IN')}`}
+                  {privacyMode ? '••••••' : `₹${expensesParts.whole}`}
                 </span>
-                <span className="font-label-numeric text-xs text-slate-500 font-medium">{privacyMode ? '' : '.00'}</span>
+                <span className="font-label-numeric text-xs text-slate-500 font-medium">
+                  {privacyMode ? '' : `.${expensesParts.dec}`}
+                </span>
               </div>
             </div>
             <div className="w-8 h-8 rounded-lg bg-[#fef9e7] flex items-center justify-center text-[#b48e28]">

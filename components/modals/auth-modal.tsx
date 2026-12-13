@@ -1,29 +1,18 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useFinance } from '@/components/context/finance-context';
-import { createClient } from '@/utils/supabase/client';
 
 export function AuthModal() {
-  const { isAuthModalOpen, closeAuthModal, userProfile } = useFinance();
+  const { isAuthModalOpen, closeAuthModal, userProfile, signOut } = useFinance();
 
   if (!isAuthModalOpen) return null;
 
   const handleSignOut = async () => {
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {}
-    document.cookie = 'sovereign_demo_session=; path=/; max-age=0; SameSite=Lax';
-    localStorage.removeItem('wt_expenses');
-    localStorage.removeItem('wt_payables');
-    localStorage.removeItem('wt_borrowers');
-    localStorage.removeItem('wt_assets');
-    localStorage.removeItem('wt_peer_receivables');
-    localStorage.removeItem('wt_notifications');
     closeAuthModal();
-    window.location.href = '/login';
+    await signOut();
   };
 
   return (
@@ -54,8 +43,10 @@ export function AuthModal() {
 
         {/* Current User Identity Card */}
         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-          <img
+          <Image
             alt={userProfile.name}
+            width={44}
+            height={44}
             className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-2xs"
             src={userProfile.avatarUrl}
           />

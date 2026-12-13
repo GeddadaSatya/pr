@@ -482,4 +482,27 @@ export const MODULE_TOURS: Record<string, ModuleTour> = {
       },
     ],
   },
+  notes: {
+    id: 'notes',
+    name: { en: 'Notes & Memos', te: 'నోట్స్ & మెమోలు' },
+    tab: 'notes',
+    completionAudio: {
+      en: '',
+      te: '',
+    },
+    steps: [
+      {
+        selector: '[data-tour="notes-toolbar"]',
+        title: { en: 'Filter & Organize Financial Notes', te: 'ఆర్థిక నోట్స్ వడపోత & నిర్వహణ' },
+        body: {
+          en: 'Filter pinned follow-ups, bills, tax notes, or linked borrower reminders from one organized workspace.',
+          te: 'పిన్ చేసిన ఫాలో-అప్‌లు, బిల్లులు, పన్ను నోట్స్ లేదా రుణగ్రహీత రిమైండర్‌లను ఇక్కడే ఫిల్టర్ చేయండి.',
+        },
+        audio: {
+          en: '',
+          te: '',
+        },
+      },
+    ],
+  },
 };

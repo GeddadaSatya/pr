@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireApiUser } from '@/utils/supabase/api-auth';
 import { ExpenseItem } from '@/lib/types';
+import { toLocalIsoDate } from '@/lib/date-utils';
 
 export async function GET(request: Request) {
   const { supabase, user, unauthorizedResponse } = await requireApiUser();
@@ -28,20 +29,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 
-  const mapped: ExpenseItem[] = (data || []).map((d: any) => ({
-    id: d.id,
-    title: d.title,
-    subtitle: d.subtitle,
-    category: d.category,
-    categoryColor: d.category_color,
-    paidWith: d.paid_with,
-    amount: parseFloat(d.amount) || 0,
-    receiptUrl: d.receipt_url,
-    tag: d.tag,
-    statusBadge: d.status_badge,
-    icon: d.icon,
-    dateTime: d.date_time,
-    dateKey: d.date_key,
+  const mapped: ExpenseItem[] = (data || []).map((d: Record<string, string | number | null>) => ({
+    id: String(d.id),
+    title: String(d.title || ''),
+    subtitle: d.subtitle ? String(d.subtitle) : undefined,
+    category: String(d.category || ''),
+    categoryColor: String(d.category_color || '#d4af37'),
+    paidWith: String(d.paid_with || ''),
+    amount: parseFloat(String(d.amount ?? 0)) || 0,
+    receiptUrl: d.receipt_url ? String(d.receipt_url) : undefined,
+    tag: d.tag ? String(d.tag) : undefined,
+    statusBadge: d.status_badge ? String(d.status_badge) : undefined,
+    icon: d.icon ? String(d.icon) : undefined,
+    dateTime: String(d.date_time || ''),
+    dateKey: d.date_key ? String(d.date_key) : undefined,
   }));
 
   return NextResponse.json({ success: true, count: mapped.length, data: mapped });
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
         status_badge: body.statusBadge || 'Verified Receipt',
         icon: body.icon || 'receipt_long',
         date_time: body.dateTime || 'Today, Just now',
-        date_key: body.dateKey || today.toISOString().slice(0, 10),
+        date_key: body.dateKey || toLocalIsoDate(today),
       })
       .select()
       .single();
@@ -83,8 +84,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, data }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to create expense';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 

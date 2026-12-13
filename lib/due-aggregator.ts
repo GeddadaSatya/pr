@@ -5,16 +5,27 @@ import type { BorrowerLoan, PeerReceivableItem } from './types';
  * "In 3 Days", "Overdue 2d", etc.) into integer days relative to local today.
  * Negative = past/overdue, 0 = today, positive = future days away.
  */
-export function parseDaysAway(dateStr?: string, now: Date = new Date()): number | null {
-  if (!dateStr) return null;
-  const lower = dateStr.toLowerCase().trim();
-  if (
-    lower.includes('today') ||
-    lower.includes('yesterday') ||
-    lower.includes('ago') ||
-    lower.includes('overdue')
-  ) {
+export function parseDaysAway(
+  dateStr?: string,
+  fallbackOrNow?: string | Date,
+  maybeNow?: Date
+): number | null {
+  const now = fallbackOrNow instanceof Date ? fallbackOrNow : maybeNow || new Date();
+  const resolved = dateStr || (typeof fallbackOrNow === 'string' ? fallbackOrNow : undefined);
+  if (!resolved) return null;
+  const lower = resolved.toLowerCase().trim();
+  if (lower.includes('today')) {
     return 0;
+  }
+  if (lower.includes('yesterday')) {
+    return -1;
+  }
+  const daysAgoMatch = lower.match(/(\d+)\s*d(?:ay|ays)?\s+ago/);
+  if (daysAgoMatch) {
+    return -Number(daysAgoMatch[1]);
+  }
+  if (lower.includes('ago') || lower.includes('overdue')) {
+    return -1;
   }
   if (lower.includes('tomorrow')) return 1;
 
@@ -25,7 +36,7 @@ export function parseDaysAway(dateStr?: string, now: Date = new Date()): number 
 
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
-  const isoMatch = dateStr.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  const isoMatch = resolved.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (isoMatch) {
     const target = new Date(
       Number(isoMatch[1]),
@@ -35,12 +46,12 @@ export function parseDaysAway(dateStr?: string, now: Date = new Date()): number 
     return Math.round((target - startOfToday) / 86400000);
   }
 
-  if (!/\d/.test(dateStr)) return null;
-  const hasYear = /\d{4}/.test(dateStr);
-  const hasMonthDay = /[a-zA-Z]{3,}\s+\d{1,2}|\d{1,2}\s+[a-zA-Z]{3,}/.test(dateStr);
+  if (!/\d/.test(resolved)) return null;
+  const hasYear = /\d{4}/.test(resolved);
+  const hasMonthDay = /[a-zA-Z]{3,}\s+\d{1,2}|\d{1,2}\s+[a-zA-Z]{3,}/.test(resolved);
   if (!hasYear && !hasMonthDay) return null;
 
-  const parsed = new Date(hasYear ? dateStr : `${dateStr}, ${now.getFullYear()}`);
+  const parsed = new Date(hasYear ? resolved : `${resolved}, ${now.getFullYear()}`);
   if (Number.isNaN(parsed.getTime())) return null;
   const startOfTarget = new Date(
     parsed.getFullYear(),
@@ -72,6 +83,21 @@ export function computeBorrowerCombinedDue(b: BorrowerLoan): BorrowerCombinedDue
     b.outstandingBalance !== undefined
       ? Math.max(0, b.outstandingBalance)
       : Math.max(0, b.totalReceivable - b.receivedAmount);
+
+  if (b.status === 'paid' || maxOutstanding === 0) {
+    return {
+      baseInstallmentAmount: 0,
+      overdueAmount: 0,
+      overdueCount: 0,
+      carryForwardAmount: 0,
+      currentDueAmount: 0,
+      combinedDueNow: 0,
+      oldestDueAmount: 0,
+      totalDuesCount: 0,
+      isCombined: false,
+      breakdownLabel: 'Fully Settled',
+    };
+  }
 
   const baseInstallmentAmount =
     b.nextDueAmount ||
@@ -112,8 +138,12 @@ export function computeBorrowerCombinedDue(b: BorrowerLoan): BorrowerCombinedDue
   const parts: string[] = [];
   if (overdueAmount > 0) parts.push(`₹${overdueAmount.toLocaleString('en-IN')} overdue`);
   if (baseInstallmentAmount > 0) parts.push(`₹${baseInstallmentAmount.toLocaleString('en-IN')} current`);
-  if (carryForwardAmount > 0) parts.push(`+₹${carryForwardAmount.toLocaleString('en-IN')} carried forward`);
-  if (carryForwardAmount < 0) parts.push(`-₹${Math.abs(carryForwardAmount).toLocaleString('en-IN')} extra credit`);
+  if (carryForwardAmount > 0) parts.push(`₹${carryForwardAmount.toLocaleString('en-IN')} carried forward`);
+  let breakdownLabel = parts.join(' + ');
+  if (carryForwardAmount < 0) {
+    const creditStr = `₹${Math.abs(carryForwardAmount).toLocaleString('en-IN')} extra credit`;
+    breakdownLabel = breakdownLabel ? `${breakdownLabel} - ${creditStr}` : `-${creditStr}`;
+  }
 
   return {
     baseInstallmentAmount,
@@ -125,7 +155,7 @@ export function computeBorrowerCombinedDue(b: BorrowerLoan): BorrowerCombinedDue
     oldestDueAmount,
     totalDuesCount,
     isCombined,
-    breakdownLabel: parts.join(' + '),
+    breakdownLabel,
   };
 }
 

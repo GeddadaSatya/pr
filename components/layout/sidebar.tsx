@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import { useFinance } from '@/components/context/finance-context';
 
 interface SidebarProps {
@@ -121,16 +122,20 @@ export function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
                 }`}
                 title={isCollapsed ? 'Click to expand sidebar' : 'Personal Tracker'}
               >
-                <img
+                <Image
                   src="/brand-logo-light.png"
                   alt="Personal Tracker Logo"
+                  width={48}
+                  height={48}
                   className={`w-12 h-12 object-contain scale-125 block dark:hidden transition-all duration-200 select-none ${
                     isCollapsed ? 'group-hover:opacity-0 group-hover:scale-75' : 'opacity-100'
                   }`}
                 />
-                <img
+                <Image
                   src="/brand-logo-dark.png"
                   alt="Personal Tracker Logo"
+                  width={48}
+                  height={48}
                   className={`w-12 h-12 object-contain scale-125 hidden dark:block transition-all duration-200 select-none ${
                     isCollapsed ? 'group-hover:opacity-0 group-hover:scale-75' : 'opacity-100'
                   }`}

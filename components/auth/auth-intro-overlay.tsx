@@ -52,13 +52,18 @@ export function AuthIntroOverlay({ onRevealChange }: AuthIntroOverlayProps) {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (prefersReducedMotion) {
-      skipIntro();
-    } else {
-      playIntro();
-    }
+    const id = setTimeout(() => {
+      if (prefersReducedMotion) {
+        skipIntro();
+      } else {
+        playIntro();
+      }
+    }, 0);
 
-    return () => clearTimers();
+    return () => {
+      clearTimeout(id);
+      clearTimers();
+    };
   }, [playIntro, skipIntro, clearTimers]);
 
   return (

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useFinance } from '@/components/context/finance-context';
 import { ExpenseItem, PayableItem, BorrowerLoan, AssetHolding } from '@/lib/types';
+import { toLocalIsoDate } from '@/lib/date-utils';
 
 const EXPENSE_CATEGORIES = [
   'Dining',
@@ -38,31 +39,29 @@ interface EditExpenseModalProps {
 }
 
 export function EditExpenseModal({ expense, onClose, onSaved }: EditExpenseModalProps) {
+  if (!expense) return null;
+  return <EditExpenseModalBody key={expense.id} expense={expense} onClose={onClose} onSaved={onSaved} />;
+}
+
+function EditExpenseModalBody({
+  expense,
+  onClose,
+  onSaved,
+}: {
+  expense: ExpenseItem;
+  onClose: () => void;
+  onSaved?: (message: string) => void;
+}) {
   const { updateExpense } = useFinance();
 
-  const [title, setTitle] = useState('');
-  const [subtitle, setSubtitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('Dining');
-  const [paidWith, setPaidWith] = useState('UPI Transfer');
-  const [dateTime, setDateTime] = useState('');
-  const [dateKey, setDateKey] = useState('');
+  const [title, setTitle] = useState(expense.title || '');
+  const [subtitle, setSubtitle] = useState(expense.subtitle || '');
+  const [amount, setAmount] = useState(String(expense.amount || ''));
+  const [category, setCategory] = useState(expense.category || 'Dining');
+  const [paidWith, setPaidWith] = useState(expense.paidWith || 'UPI Transfer');
+  const [dateTime, setDateTime] = useState(expense.dateTime || 'Today, Just now');
+  const [dateKey, setDateKey] = useState(expense.dateKey || toLocalIsoDate());
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (expense) {
-      setTitle(expense.title || '');
-      setSubtitle(expense.subtitle || '');
-      setAmount(String(expense.amount || ''));
-      setCategory(expense.category || 'Dining');
-      setPaidWith(expense.paidWith || 'UPI Transfer');
-      setDateTime(expense.dateTime || 'Today, Just now');
-      setDateKey(expense.dateKey || new Date().toISOString().slice(0, 10));
-      setError(null);
-    }
-  }, [expense]);
-
-  if (!expense) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,31 +273,29 @@ interface EditPayableModalProps {
 }
 
 export function EditPayableModal({ payable, onClose, onSaved }: EditPayableModalProps) {
+  if (!payable) return null;
+  return <EditPayableModalBody key={payable.id} payable={payable} onClose={onClose} onSaved={onSaved} />;
+}
+
+function EditPayableModalBody({
+  payable,
+  onClose,
+  onSaved,
+}: {
+  payable: PayableItem;
+  onClose: () => void;
+  onSaved?: (message: string) => void;
+}) {
   const { updatePayable } = useFinance();
 
-  const [creditorName, setCreditorName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [category, setCategory] = useState('Utilities');
-  const [invoiceNote, setInvoiceNote] = useState('');
-  const [urgencyBadge, setUrgencyBadge] = useState('Regular Cycle');
-  const [status, setStatus] = useState<'pending' | 'paid'>('pending');
+  const [creditorName, setCreditorName] = useState(payable.creditorName || '');
+  const [amount, setAmount] = useState(String(payable.amount || ''));
+  const [dueDate, setDueDate] = useState(payable.dueDate || '');
+  const [category, setCategory] = useState(payable.category || 'Utilities');
+  const [invoiceNote, setInvoiceNote] = useState(payable.invoiceNote || '');
+  const [urgencyBadge, setUrgencyBadge] = useState(payable.urgencyBadge || 'Regular Cycle');
+  const [status, setStatus] = useState<'pending' | 'paid'>(payable.status || 'pending');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (payable) {
-      setCreditorName(payable.creditorName || '');
-      setAmount(String(payable.amount || ''));
-      setDueDate(payable.dueDate || '');
-      setCategory(payable.category || 'Utilities');
-      setInvoiceNote(payable.invoiceNote || '');
-      setUrgencyBadge(payable.urgencyBadge || 'Regular Cycle');
-      setStatus(payable.status || 'pending');
-      setError(null);
-    }
-  }, [payable]);
-
-  if (!payable) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -509,38 +506,36 @@ interface EditBorrowerModalProps {
 }
 
 export function EditBorrowerModal({ borrower, onClose, onSaved }: EditBorrowerModalProps) {
+  if (!borrower) return null;
+  return <EditBorrowerModalBody key={borrower.id} borrower={borrower} onClose={onClose} onSaved={onSaved} />;
+}
+
+function EditBorrowerModalBody({
+  borrower,
+  onClose,
+  onSaved,
+}: {
+  borrower: BorrowerLoan;
+  onClose: () => void;
+  onSaved?: (message: string) => void;
+}) {
   const { updateBorrowerProfile } = useFinance();
 
-  const [name, setName] = useState('');
-  const [principalAmount, setPrincipalAmount] = useState('');
-  const [interestRate, setInterestRate] = useState('18');
-  const [phone, setPhone] = useState('');
-  const [contactOrNote, setContactOrNote] = useState('');
-  const [nextDueDate, setNextDueDate] = useState('');
-  const [paymentMode, setPaymentMode] = useState('Wire Transfer (HDFC)');
-  const [status, setStatus] = useState<'active' | 'grace' | 'paid'>('active');
+  const [name, setName] = useState(borrower.name || '');
+  const [principalAmount, setPrincipalAmount] = useState(String(borrower.principalAmount || ''));
+  const [interestRate, setInterestRate] = useState(String(borrower.interestRate ?? '0'));
+  const [phone, setPhone] = useState(borrower.phone || '');
+  const [contactOrNote, setContactOrNote] = useState(borrower.contactOrNote || '');
+  const [nextDueDate, setNextDueDate] = useState(borrower.nextDueDate || '');
+  const [paymentMode] = useState(borrower.paymentMode || 'Wire Transfer (HDFC)');
+  const [status, setStatus] = useState<'active' | 'grace' | 'paid'>(borrower.status || 'active');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (borrower) {
-      setName(borrower.name || '');
-      setPrincipalAmount(String(borrower.principalAmount || ''));
-      setInterestRate(String(borrower.interestRate || '18'));
-      setPhone(borrower.phone || '');
-      setContactOrNote(borrower.contactOrNote || '');
-      setNextDueDate(borrower.nextDueDate || '');
-      setPaymentMode(borrower.paymentMode || 'Wire Transfer (HDFC)');
-      setStatus(borrower.status || 'active');
-      setError(null);
-    }
-  }, [borrower]);
-
-  if (!borrower) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const principal = parseFloat(principalAmount);
-    const rate = parseFloat(interestRate) || 18;
+    const parsedRate = parseFloat(interestRate);
+    const rate = Number.isFinite(parsedRate) && parsedRate >= 0 ? parsedRate : 0;
 
     if (!name.trim()) {
       setError('Borrower name is required.');
@@ -750,31 +745,29 @@ interface EditAssetModalProps {
 }
 
 export function EditAssetModal({ asset, onClose, onSaved }: EditAssetModalProps) {
+  if (!asset) return null;
+  return <EditAssetModalBody key={asset.id} asset={asset} onClose={onClose} onSaved={onSaved} />;
+}
+
+function EditAssetModalBody({
+  asset,
+  onClose,
+  onSaved,
+}: {
+  asset: AssetHolding;
+  onClose: () => void;
+  onSaved?: (message: string) => void;
+}) {
   const { updateAsset } = useFinance();
 
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState<AssetHolding['category']>('Liquid Cash & Banking');
-  const [valuation, setValuation] = useState('');
-  const [annualYieldRate, setAnnualYieldRate] = useState('7');
-  const [institution, setInstitution] = useState('');
-  const [accountRef, setAccountRef] = useState('');
-  const [notes, setNotes] = useState('');
+  const [name, setName] = useState(asset.name || '');
+  const [category, setCategory] = useState<AssetHolding['category']>(asset.category || 'Liquid Cash & Banking');
+  const [valuation, setValuation] = useState(String(asset.valuation || ''));
+  const [annualYieldRate, setAnnualYieldRate] = useState(String(asset.annualYieldRate ?? '0'));
+  const [institution, setInstitution] = useState(asset.institution || '');
+  const [accountRef, setAccountRef] = useState(asset.accountRef || '');
+  const [notes, setNotes] = useState(asset.notes || '');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (asset) {
-      setName(asset.name || '');
-      setCategory(asset.category || 'Liquid Cash & Banking');
-      setValuation(String(asset.valuation || ''));
-      setAnnualYieldRate(String(asset.annualYieldRate || '7'));
-      setInstitution(asset.institution || '');
-      setAccountRef(asset.accountRef || '');
-      setNotes(asset.notes || '');
-      setError(null);
-    }
-  }, [asset]);
-
-  if (!asset) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

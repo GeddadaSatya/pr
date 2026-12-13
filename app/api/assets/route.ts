@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireApiUser } from '@/utils/supabase/api-auth';
 import { AssetHolding } from '@/lib/types';
+import { toLocalIsoDate } from '@/lib/date-utils';
 
 export async function GET() {
   const { supabase, user, unauthorizedResponse } = await requireApiUser();
@@ -16,18 +17,18 @@ export async function GET() {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 
-  const mapped: AssetHolding[] = (data || []).map((d: any) => ({
-    id: d.id,
-    name: d.name,
-    category: d.category,
-    institution: d.institution,
-    valuation: parseFloat(d.valuation) || 0,
-    annualYieldRate: parseFloat(d.annual_yield_rate) || 0,
-    monthlyYield: parseFloat(d.monthly_yield) || 0,
-    liquidityTier: d.liquidity_tier || 'Instant',
-    accountRef: d.account_ref || '',
-    lastValuationDate: d.last_valuation_date || '',
-    notes: d.notes || undefined,
+  const mapped: AssetHolding[] = (data || []).map((d: Record<string, string | number | null>) => ({
+    id: String(d.id),
+    name: String(d.name || ''),
+    category: d.category as AssetHolding['category'],
+    institution: String(d.institution || ''),
+    valuation: parseFloat(String(d.valuation ?? 0)) || 0,
+    annualYieldRate: parseFloat(String(d.annual_yield_rate ?? 0)) || 0,
+    monthlyYield: parseFloat(String(d.monthly_yield ?? 0)) || 0,
+    liquidityTier: (d.liquidity_tier as AssetHolding['liquidityTier']) || 'Instant',
+    accountRef: String(d.account_ref || ''),
+    lastValuationDate: String(d.last_valuation_date || ''),
+    notes: d.notes ? String(d.notes) : undefined,
   }));
 
   return NextResponse.json({ success: true, count: mapped.length, data: mapped });
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
 
     const yieldRate = Number(body.annualYieldRate) || 0;
     const monthlyYield = (body.valuation * (yieldRate / 100)) / 12;
-    const lastValuationDate = new Date().toISOString().slice(0, 10);
+    const lastValuationDate = toLocalIsoDate();
     const accountRef = body.accountRef || `REF-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const { data, error } = await supabase
@@ -71,8 +72,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, data }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Request failed';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 
@@ -106,7 +108,7 @@ export async function PUT(request: Request) {
       .update({
         valuation,
         monthly_yield: monthlyYield,
-        last_valuation_date: new Date().toISOString().slice(0, 10),
+        last_valuation_date: toLocalIsoDate(),
       })
       .eq('id', id)
       .eq('user_id', user.id)
@@ -118,8 +120,9 @@ export async function PUT(request: Request) {
     }
 
     return NextResponse.json({ success: true, data });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to update asset';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 

@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { useFinance } from '@/components/context/finance-context';
-import { NotebookEntry, INITIAL_NOTEBOOK_ENTRIES } from '@/lib/notebook-data';
+import { NotebookEntry } from '@/lib/notebook-data';
 import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 import {
@@ -12,6 +12,10 @@ import {
 } from '@/components/ui/date-filter-dropdown';
 import { EditExpenseModal } from '@/components/modals/edit-entry-modal';
 import { ExpenseItem } from '@/lib/types';
+import { downloadCsvFile } from '@/lib/csv-export';
+import { exportExpenseNotebookPdf } from '@/lib/pdf-export';
+import { parseQuickAddExpense } from '@/lib/quick-add-parser';
+import { toLocalIsoDate, getOffsetLocalIsoDate, formatDateKeyHeading } from '@/lib/date-utils';
 
 interface ExpenseNotebookViewProps {
   onOpenDayLedger: (dateKey: string) => void;
@@ -35,10 +39,13 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
+  const [pendingDeleteExpense, setPendingDeleteExpense] = useState<NotebookEntry | null>(null);
 
   // Search and Category filters
   const [topSearch, setTopSearch] = useState('');
   const [topCategory, setTopCategory] = useState('all');
+  const [showAllPages, setShowAllPages] = useState(false);
+  const PAGE_SIZE = 8;
 
   // User resets all filters
   const handleClearAllFilters = () => {
@@ -46,12 +53,6 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
     setTopCategory('all');
     setDateFilter({ type: 'all' });
   };
-
-  const isAnyFilterActive = Boolean(
-    topSearch.trim() !== '' ||
-    topCategory !== 'all' ||
-    dateFilter.type !== 'all'
-  );
 
   // Derive notebook entries directly from FinanceContext expenses
   const entries: NotebookEntry[] = React.useMemo(() => {
@@ -69,10 +70,14 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         ? 'handshake'
         : 'receipt_long');
 
+      const fallbackDateKey =
+        exp.dateTime?.includes('Yesterday') ? getOffsetLocalIsoDate(-1) : toLocalIsoDate();
+      const resolvedKey = exp.dateKey || fallbackDateKey;
+      const heading = formatDateKeyHeading(resolvedKey);
       return {
         id: exp.id,
         title: exp.title,
-        subtitle: exp.subtitle || `Ledger entry • ${exp.dateTime || 'Oct 28'}`,
+        subtitle: exp.subtitle || `Ledger entry • ${exp.dateTime || heading.formatted}`,
         tag: exp.tag || exp.category.split(' ')[0],
         category: exp.category,
         statusBadge: exp.statusBadge || 'Verified Receipt',
@@ -80,23 +85,13 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         dateTime: exp.dateTime || 'Today, Just now',
         amount: exp.amount,
         icon,
-        dateGroup: exp.dateGroup || (exp.dateTime?.includes('Oct 27') || exp.dateTime?.includes('Yesterday') ? 'Sunday, October 27' : 'Today, October 28'),
-        dateKey: exp.dateKey || (exp.dateTime?.includes('Oct 27') || exp.dateTime?.includes('Yesterday') ? '2026-10-27' : '2026-10-28'),
+        dateGroup: exp.dateGroup || heading.label,
+        dateKey: resolvedKey,
         time: exp.time || '12:00 PM',
         attachments: exp.receiptUrl ? [exp.receiptUrl] : undefined,
       };
     });
   }, [expenses]);
-
-  const formatDateDisplay = (dateStr: string) => {
-    try {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const date = new Date(y, m - 1, d);
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    } catch {
-      return dateStr;
-    }
-  };
 
   const getCategoryPillClass = (category: string) => {
     const c = category.toLowerCase();
@@ -171,60 +166,38 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickInput.trim()) {
+    const parsed = parseQuickAddExpense(quickInput, selectedQuickCategory);
+    if (!parsed.ok) {
       setNotification({
-        message: 'Please enter expense details first.',
+        message: parsed.error,
         type: 'error',
       });
-      setTimeout(() => setNotification(null), 3000);
+      setTimeout(() => setNotification(null), 3500);
       return;
     }
 
-    const text = quickInput.trim();
-    const amountMatch = text.match(/(?:₹|rs\.?|inr)?\s*([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)/i);
-    const amountStr = amountMatch ? amountMatch[1].replace(/,/g, '') : '';
-    const amount = amountStr ? parseFloat(amountStr) : 0;
-
-    // Check if category is selected or specified in text
-    let category = selectedQuickCategory;
-    const lower = text.toLowerCase();
-    if (!category) {
-      if (lower.includes('#dining')) category = 'Dining';
-      else if (lower.includes('#travel')) category = 'Travel';
-      else if (lower.includes('#hardware')) category = 'Hardware';
-      else if (lower.includes('#wellness')) category = 'Wellness';
-    }
-
-    const title = text
-      .replace(/(?:₹|rs\.?|inr)?\s*[0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?/gi, '')
-      .replace(/via\s+[a-z]+/gi, '')
-      .replace(/^[,\s\.\-—]+|[,\s\.\-—]+$/g, '')
-      .replace(/^(?:for|at)\s+/i, '')
-      .trim() || 'Quick Journal Expense';
-
-    const formattedTitle = title.charAt(0).toUpperCase() + title.slice(1);
-
     // If NO category is selected: prompt user before saving!
-    if (!category) {
+    if (!parsed.category) {
       setParsedQuickEntry({
-        title: formattedTitle,
-        amount: amount > 0 ? String(amount) : '',
+        title: parsed.title,
+        amount: String(parsed.amount),
       });
       setShowCategoryConfirmModal(true);
       return;
     }
 
-    // Category IS selected: proceed to save directly!
-    saveExpenseDirectly(formattedTitle, amount > 0 ? amount : 420, category);
+    // Category IS selected: proceed to save with exact parsed positive amount
+    saveExpenseDirectly(parsed.title, parsed.amount, parsed.category);
   };
 
   const saveExpenseDirectly = (title: string, amount: number, category: string) => {
-    let tag = category;
+    const tag = category;
     let icon = 'restaurant';
     if (category === 'Travel') icon = 'directions_car';
     else if (category === 'Hardware') icon = 'laptop_mac';
     else if (category === 'Wellness') icon = 'fitness_center';
 
+    const todayKeyNow = toLocalIsoDate();
     addExpense({
       id: `nb-${Date.now()}`,
       title,
@@ -237,8 +210,8 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
       statusBadge: 'Verified Receipt',
       icon,
       dateTime: 'Today, Just now',
-      dateKey: '2026-10-28',
-      dateGroup: 'Today, October 28',
+      dateKey: todayKeyNow,
+      dateGroup: formatDateKeyHeading(todayKeyNow).label,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });
 
@@ -253,21 +226,32 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
 
   const handleExportCSV = () => {
     const headers = ['Title', 'Category', 'Paid With', 'Date & Time', 'Status', 'Amount'];
-    const rows = entries.map((e) => [
-      `"${e.title}"`,
-      `"${e.category}"`,
-      `"${e.paidWith}"`,
-      `"${e.time}"`,
-      `"${e.statusBadge}"`,
+    const rows = sortedEntries.map((e) => [
+      e.title,
+      e.category,
+      e.paidWith,
+      e.dateTime || e.time,
+      e.statusBadge,
       e.amount,
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
-    link.download = `expense_notebook_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(`expense_notebook_${toLocalIsoDate()}.csv`, headers, rows);
+  };
+
+  const handleExportPDF = async () => {
+    try {
+      const fileName = await exportExpenseNotebookPdf(sortedEntries, privacyMode);
+      setNotification({
+        message: `Downloaded ${fileName}`,
+        type: 'success',
+      });
+      setTimeout(() => setNotification(null), 3000);
+    } catch {
+      setNotification({
+        message: 'Failed to generate PDF folio.',
+        type: 'error',
+      });
+      setTimeout(() => setNotification(null), 3000);
+    }
   };
 
   return (
@@ -550,7 +534,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
             {/* PDF Folio */}
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handleExportPDF}
               className="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
               <span className="text-amber-600 text-sm">📄</span>
@@ -669,7 +653,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
                     </td>
                   </tr>
                 ) : (
-                  sortedEntries.map((item, idx) => (
+                  (showAllPages ? sortedEntries : sortedEntries.slice(0, PAGE_SIZE)).map((item, idx) => (
                     <tr key={`${item.id}-${idx}`} className="hover:bg-slate-50/80 transition-colors group">
                       {/* Expense Item */}
                       <td className="w-[32%] py-3.5 px-4">
@@ -708,7 +692,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
                       <td className="w-[13%] py-3.5 px-4 text-xs font-medium text-slate-600 truncate">
                         <button
                           type="button"
-                          onClick={() => onOpenDayLedger(item.dateKey || '2026-10-28')}
+                          onClick={() => onOpenDayLedger(item.dateKey || toLocalIsoDate())}
                           className="hover:text-[#b48e28] hover:underline transition-colors text-left cursor-pointer"
                           title="Open Day Ledger"
                         >
@@ -742,13 +726,10 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              deleteExpense(item.id);
-                              setNotification({ message: `Removed ${item.title}`, type: 'success' });
-                              setTimeout(() => setNotification(null), 3000);
-                            }}
+                            onClick={() => setPendingDeleteExpense(item)}
                             className="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 inline-flex items-center justify-center transition-colors cursor-pointer"
-                            title="Delete expense"
+                            title={`Delete ${item.title}`}
+                            aria-label={`Delete ${item.title}`}
                           >
                             <span className="material-symbols-outlined text-sm">delete_outline</span>
                           </button>
@@ -764,13 +745,36 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
 
         {/* Notebook Bottom Pagination */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100 text-xs text-slate-500">
-          <span>Displaying {sortedEntries.length} of {entries.length} entries in October</span>
+          <span>
+            Displaying {(showAllPages ? sortedEntries : sortedEntries.slice(0, PAGE_SIZE)).length} of {entries.length}{' '}
+            entries in {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          </span>
           <button
             type="button"
+            onClick={() => {
+              if (sortedEntries.length > PAGE_SIZE) {
+                setShowAllPages((prev) => !prev);
+              } else {
+                setDateFilter({ type: 'all' });
+                setNotification({
+                  message: `Showing all ${sortedEntries.length} recorded journal entries.`,
+                  type: 'success',
+                });
+                setTimeout(() => setNotification(null), 2500);
+              }
+            }}
             className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <span>Inspect Previous Pages</span>
-            <span className="material-symbols-outlined text-xs">arrow_forward</span>
+            <span>
+              {sortedEntries.length > PAGE_SIZE
+                ? showAllPages
+                  ? 'Show Latest Entries'
+                  : `Inspect Previous Pages (${sortedEntries.length - PAGE_SIZE} more)`
+                : 'View All Entries'}
+            </span>
+            <span className="material-symbols-outlined text-xs">
+              {showAllPages ? 'arrow_upward' : 'arrow_forward'}
+            </span>
           </button>
         </div>
       </div>
@@ -833,6 +837,59 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
               >
                 <span>Open New Entry Form</span>
                 <span className="material-symbols-outlined text-xs">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Expense Confirmation Dialog */}
+      {pendingDeleteExpense && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full border border-slate-200 flex flex-col gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-xl">delete_forever</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-semibold text-slate-900 text-sm">
+                  Remove Expense Entry?
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  Are you sure you want to delete <span className="font-semibold text-slate-800">{pendingDeleteExpense.title}</span>? This updates your ledger totals immediately.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 flex items-center justify-between text-xs">
+              <span className="text-slate-600 truncate pr-2">{pendingDeleteExpense.category}</span>
+              <span className="font-bold text-red-700 font-mono shrink-0">
+                {privacyMode
+                  ? '••••••'
+                  : `-₹${Number(pendingDeleteExpense.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteExpense(null)}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingDeleteExpense;
+                  deleteExpense(target.id);
+                  setPendingDeleteExpense(null);
+                  setNotification({ message: `Removed ${target.title}`, type: 'success' });
+                  setTimeout(() => setNotification(null), 3000);
+                }}
+                className="h-9 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+              >
+                Confirm Delete
               </button>
             </div>
           </div>

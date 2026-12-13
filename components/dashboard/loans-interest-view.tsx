@@ -9,67 +9,20 @@ import { AmountDisplay } from '@/components/ui/amount-display';
 import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 import { EditBorrowerModal } from '@/components/modals/edit-entry-modal';
 import { computeBorrowerCombinedDue, parseDaysAway } from '@/lib/due-aggregator';
-import type { LoanAdvance, LoanRepayment } from '@/lib/types';
+import type { BorrowerLoan } from '@/lib/types';
 import { CombinedSettleModal, CombinedSettleTarget } from './combined-settle-modal';
+import { downloadCsvFile } from '@/lib/csv-export';
+import { toLocalIsoDate } from '@/lib/date-utils';
 import {
   DateFilterDropdown,
   DateFilterValue,
   matchesDateFilter,
 } from '@/components/ui/date-filter-dropdown';
 
-export interface BorrowerLoan {
-  id: string;
-  name: string;
-  initials: string;
-  avatarBg?: string;
-  avatarText?: string;
-  badgeNumber?: number;
-  contactOrNote: string;
-  principalAmount: number;
-  paymentMode: string;
-  paymentModeIcon: string;
-  dateGiven: string;
-  interestRate: number; // percentage
-  interestRatePeriod: '/ month' | '/ year' | 'flat rate';
-  payoutFrequency: string;
-  tenureMonths: number;
-  termLabel: string;
-  nextDueDate: string;
-  nextDueAmount: number;
-  repaymentMode?: 'equal_installments' | 'interest_only_bullet';
-  overdueAmount?: number;
-  overdueCount?: number;
-  carryForwardAmount?: number;
-  repayments?: LoanRepayment[];
-  advances?: LoanAdvance[];
-  mergedIntoBorrowerId?: string;
-  mergedAt?: string;
-  dueCountdownText: string;
-  dueCountdownType: 'critical' | 'warning' | 'normal';
-  receivedAmount: number;
-  totalReceivable: number;
-  progressPercent: number;
-  status: 'active' | 'grace' | 'paid';
-  statusLabel: string;
-  // Card-specific rich metadata
-  contractType?: string;
-  priorityTag?: string;
-  settlementChannel?: string;
-  noteTitle?: string;
-  noteText?: string;
-  attachmentName?: string;
-  // Profile & Dossier fields
-  phone?: string;
-  address?: string;
-  borrowerId?: string;
-  totalSanctioned?: number;
-  outstandingBalance?: number;
-  repaymentPacing?: string;
-  lifetimeCollected?: number;
-}
+export type { BorrowerLoan } from '@/lib/types';
 
 export function LoansInterestView() {
-  const { privacyMode, borrowers, toggleBorrowerPaid, recordLoanRepayment, openModal } = useFinance();
+  const { privacyMode, borrowers, recordLoanRepayment, openModal } = useFinance();
 
   // Selected Borrower for Dossier / Customer Profile View
   const [selectedBorrower, setSelectedBorrower] = useState<BorrowerLoan | null>(null);
@@ -86,6 +39,8 @@ export function LoansInterestView() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'grace'>('all');
   const [upcomingFilter, setUpcomingFilter] = useState<'all' | 'critical' | 'week' | 'extended'>('all');
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ type: 'all' });
+  const [loansPage, setLoansPage] = useState(1);
+  const LOANS_PER_PAGE = 25;
 
   // Interactive Calculator State (starts clean and resets to default on reload)
   const [simPrincipal, setSimPrincipal] = useState<string>('');
@@ -109,12 +64,6 @@ export function LoansInterestView() {
     const clean = simRate.replace(/[^0-9.]/g, '');
     return clean ? parseFloat(clean) : 0;
   }, [simRate]);
-
-  const parsedInterestAmount = useMemo(() => {
-    if (!simInterestAmount.trim()) return 0;
-    const clean = simInterestAmount.replace(/[^0-9.]/g, '');
-    return clean ? parseFloat(clean) : 0;
-  }, [simInterestAmount]);
 
   const parsedTenure = useMemo(() => {
     if (!simTenure.trim()) return 0;
@@ -458,7 +407,8 @@ export function LoansInterestView() {
         ];
       });
 
-      const runAutoTable = (autoTable as any).default || autoTable;
+      const runAutoTable =
+        (autoTable as unknown as { default?: typeof autoTable }).default || autoTable;
       runAutoTable(doc, {
         startY: 72,
         head: tableHead,
@@ -491,7 +441,10 @@ export function LoansInterestView() {
         },
       });
 
-      const finalY = (doc as any).lastAutoTable ? (doc as any).lastAutoTable.finalY + 6 : 180;
+      const finalY =
+        (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable
+          ? (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+          : 180;
 
       // Formula & Footnotes
       doc.setFontSize(8);
@@ -517,7 +470,7 @@ export function LoansInterestView() {
       const fileName = `${isBulletInterestOnly ? 'Interest_Only' : isCompound ? 'Compound' : 'Simple'}_Interest_Schedule_Rs${Math.round(P)}_${m}M.pdf`;
       doc.save(fileName);
       showToast(`Downloaded ${fileName}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('PDF Generation Error:', err);
       showToast('Failed to generate PDF');
     } finally {
@@ -607,12 +560,16 @@ export function LoansInterestView() {
         totalReceived += monthlyDue;
       } else {
         activeLoansCount++;
-        // Check for recent completed repayments in current cycle
+        // Check for recent completed repayments in current cycle (local current or last month / today)
+        const now = new Date();
+        const curMonthShort = now.toLocaleDateString('en-US', { month: 'short' });
+        const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const prevMonthShort = prevDate.toLocaleDateString('en-US', { month: 'short' });
         const completedCycleRepayments = (b.repayments || [])
           .filter(
             (r) =>
               r.status === 'Completed' &&
-              (r.paymentDate === 'Today' || r.dueDate.includes('Nov') || r.dueDate.includes('Oct'))
+              (r.paymentDate === 'Today' || r.dueDate.includes(curMonthShort) || r.dueDate.includes(prevMonthShort))
           )
           .reduce((sum, r) => sum + r.amount, 0);
 
@@ -628,7 +585,7 @@ export function LoansInterestView() {
     const totalPending = Math.max(0, totalExpected - totalReceived);
     const percent = totalExpected > 0 ? Math.min(100, Math.round((totalReceived / totalExpected) * 100)) : 100;
 
-    let badgeText = `${percent}% Collected`;
+    const badgeText = `${percent}% Collected`;
     let badgeClass = 'bg-amber-50 text-amber-800 border-amber-200';
 
     if (percent >= 80) {
@@ -668,6 +625,13 @@ export function LoansInterestView() {
       return matchesSearch && matchesStatus && matchesDate;
     });
   }, [borrowers, searchQuery, statusFilter, dateFilter]);
+
+  const totalLoanPages = Math.max(1, Math.ceil(filteredBorrowers.length / LOANS_PER_PAGE));
+  const safeLoansPage = Math.min(loansPage, totalLoanPages);
+  const paginatedBorrowers = useMemo(() => {
+    const start = (safeLoansPage - 1) * LOANS_PER_PAGE;
+    return filteredBorrowers.slice(start, start + LOANS_PER_PAGE);
+  }, [filteredBorrowers, safeLoansPage]);
 
   // Handle Mark as Paid -> opens Full / Oldest / Partial / Extra Payment modal
   const handleMarkAsPaid = (b: BorrowerLoan) => {
@@ -787,13 +751,7 @@ export function LoansInterestView() {
     );
   };
 
-  // Handle Quick Partial Payment
-  const handlePayPart = (id: string, name: string) => {
-    recordLoanRepayment(id, 1000, 'UPI / Cash Handover');
-    showToast(`Added ₹1,000 partial payment from ${name}`);
-  };
-
-  // Handle Export CSV
+  // Handle Export CSV (RFC-4180 + formula-safe + Blob download)
   const handleExportCSV = () => {
     const headers = [
       'Borrower Name',
@@ -808,26 +766,19 @@ export function LoansInterestView() {
       'Status',
     ];
     const rows = borrowers.map((b) => [
-      `"${b.name}"`,
+      b.name,
       b.principalAmount,
-      `"${b.paymentMode}"`,
-      `"${b.interestRate}%"`,
-      `"${b.termLabel}"`,
-      `"${b.nextDueDate}"`,
+      b.paymentMode,
+      `${b.interestRate}%`,
+      b.termLabel,
+      b.nextDueDate,
       b.nextDueAmount,
       b.receivedAmount,
       b.totalReceivable,
-      `"${b.statusLabel}"`,
+      b.statusLabel,
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Money_Lent_Ledger_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(`Money_Lent_Ledger_${toLocalIsoDate()}.csv`, headers, rows);
     showToast('Exported loans & interest ledger to CSV');
   };
 
@@ -841,9 +792,6 @@ export function LoansInterestView() {
           setSelectedBorrower(null);
           setShowLedgerDirectly(false);
           window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onRecordPayment={(id, amt) => {
-          recordLoanRepayment(id, amt, 'Direct Repayment');
         }}
       />
     );
@@ -1559,10 +1507,22 @@ export function LoansInterestView() {
                   <circle cx="360" cy="12" fill="#d4af37" r="5" stroke="#0f172a" strokeWidth="2" />
                 </svg>
                 <div className="flex justify-between text-[11px] text-[#76777d] px-1 mt-1 font-semibold">
-                  <span>May</span>
-                  <span>Jun</span>
-                  <span>Jul</span>
-                  <span className="font-bold text-[#0f172a]">Aug (Proj)</span>
+                  {(() => {
+                    const now = new Date();
+                    const labels = [-2, -1, 0, 1].map((offset) => {
+                      const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+                      const mon = d.toLocaleDateString('en-US', { month: 'short' });
+                      return offset === 1 ? `${mon} (Proj)` : mon;
+                    });
+                    return (
+                      <>
+                        <span>{labels[0]}</span>
+                        <span>{labels[1]}</span>
+                        <span>{labels[2]}</span>
+                        <span className="font-bold text-[#0f172a]">{labels[3]}</span>
+                      </>
+                    );
+                  })()}
                 </div>
               </>
             )}
@@ -1935,7 +1895,7 @@ export function LoansInterestView() {
                     </td>
                   </tr>
                 ) : (
-                  filteredBorrowers.map((b) => (
+                  paginatedBorrowers.map((b) => (
                     <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
                       {/* Borrower */}
                       <td className="py-3.5 px-4">
@@ -2058,7 +2018,7 @@ export function LoansInterestView() {
                 </button>
               </div>
             ) : (
-              filteredBorrowers.map((b) => (
+              paginatedBorrowers.map((b) => (
                 <div
                   key={b.id}
                   className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-2xs hover:border-[#d4af37]/40 transition-all flex flex-col gap-3.5"
@@ -2152,7 +2112,9 @@ export function LoansInterestView() {
         {/* Table Footer Meta & Summary */}
         <div className="p-4 bg-[#faf9f6] border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[#45464d] text-xs font-medium">
           <div className="flex items-center gap-2">
-            <span>Showing {filteredBorrowers.length} of {borrowers.length} Active Loans</span>
+            <span>
+              Showing {paginatedBorrowers.length} of {filteredBorrowers.length} matching ({borrowers.length} total)
+            </span>
             <span className="text-[#76777d]">•</span>
             <span className="text-[#0f172a] font-semibold">
               Total Money Lent:{' '}
@@ -2164,7 +2126,9 @@ export function LoansInterestView() {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[#45464d] hover:text-[#0f172a] hover:bg-slate-50 transition-colors cursor-pointer text-xs"
+              disabled={safeLoansPage <= 1}
+              onClick={() => setLoansPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[#45464d] hover:text-[#0f172a] hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed text-xs"
             >
               Previous
             </button>
@@ -2172,11 +2136,13 @@ export function LoansInterestView() {
               type="button"
               className="w-7 h-7 rounded-lg bg-[#0f172a] text-white font-bold flex items-center justify-center text-xs"
             >
-              1
+              {safeLoansPage}
             </button>
             <button
               type="button"
-              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[#45464d] hover:text-[#0f172a] hover:bg-slate-50 transition-colors cursor-pointer text-xs"
+              disabled={safeLoansPage >= totalLoanPages}
+              onClick={() => setLoansPage((p) => Math.min(totalLoanPages, p + 1))}
+              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[#45464d] hover:text-[#0f172a] hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed text-xs"
             >
               Next
             </button>

@@ -2,9 +2,10 @@
 
 import React, { useState, useRef } from 'react';
 import { useFinance } from '@/components/context/finance-context';
-import { formatCurrency } from '@/lib/utils';
 import { ExpenseItem } from '@/lib/types';
 import { EditExpenseModal } from '@/components/modals/edit-entry-modal';
+import { downloadCsvFile } from '@/lib/csv-export';
+import { toLocalIsoDate } from '@/lib/date-utils';
 
 export function ExpenseTable() {
   const { expenses, privacyMode, openModal, importExpenses } = useFinance();
@@ -35,25 +36,14 @@ export function ExpenseTable() {
     if (expenses.length === 0) return;
     const headers = ['Title', 'Subtitle', 'Category', 'Paid With', 'Date', 'Amount'];
     const rows = (filteredExpenses.length > 0 ? filteredExpenses : expenses).map((e) => [
-      `"${e.title.replace(/"/g, '""')}"`,
-      `"${(e.subtitle || '').replace(/"/g, '""')}"`,
-      `"${e.category}"`,
-      `"${e.paidWith}"`,
-      `"${e.dateTime}"`,
+      e.title,
+      e.subtitle || '',
+      e.category,
+      e.paidWith,
+      e.dateTime,
       e.amount,
     ]);
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `expense_ledger_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(`expense_ledger_${toLocalIsoDate()}.csv`, headers, rows);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -79,7 +69,12 @@ export function ExpenseTable() {
           for (let c = 0; c < line.length; c++) {
             const char = line[c];
             if (char === '"') {
-              inQuotes = !inQuotes;
+              if (inQuotes && line[c + 1] === '"') {
+                currentValue += '"';
+                c++;
+              } else {
+                inQuotes = !inQuotes;
+              }
             } else if (char === ',' && !inQuotes) {
               values.push(currentValue.trim());
               currentValue = '';
@@ -111,16 +106,17 @@ export function ExpenseTable() {
             if (values[4]) dateTime = values[4];
           }
 
-          if (amount > 0 || title !== 'Bank Transaction') {
+          if (Number.isFinite(amount) && amount > 0) {
             newExpenses.push({
-              id: `exp-import-${Date.now()}-${i}`,
+              id: crypto.randomUUID ? crypto.randomUUID() : `exp-import-${Date.now()}-${i}`,
               title,
               subtitle,
               category: category || 'Miscellaneous',
               categoryColor: '#d4af37',
               paidWith: paidWith || 'Bank Account',
               dateTime: dateTime || 'Imported today',
-              amount: amount || 250,
+              dateKey: toLocalIsoDate(),
+              amount,
             });
           }
         }
@@ -155,7 +151,7 @@ export function ExpenseTable() {
             Recent Ledger
           </span>
           <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 text-slate-700 text-xs font-medium shadow-xs cursor-pointer">
-            <span>October 2025</span>
+            <span>{new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
             <span className="material-symbols-outlined text-sm text-slate-400">expand_more</span>
           </div>
         </div>

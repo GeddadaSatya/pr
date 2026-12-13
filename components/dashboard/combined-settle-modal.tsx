@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { calculatePartialCarryForward } from '@/lib/due-aggregator';
 
 export interface CombinedSettleTarget {
   kind: 'loan' | 'peer';
   id: string;
+  advanceId?: string;
   ids?: string[];
   name: string;
   totalAmount: number;
@@ -27,17 +28,30 @@ interface CombinedSettleModalProps {
 }
 
 export function CombinedSettleModal({ target, onClose, onConfirm }: CombinedSettleModalProps) {
-  const [selectedMode, setSelectedMode] = useState<'all' | 'oldest' | 'partial'>('all');
-  const [customAmount, setCustomAmount] = useState<string>('');
-
-  useEffect(() => {
-    if (target) {
-      setSelectedMode(target.duesCount > 1 ? 'all' : 'all');
-      setCustomAmount(String(Math.round(target.totalAmount / 2)));
-    }
-  }, [target]);
-
   if (!target) return null;
+  return (
+    <CombinedSettleModalBody
+      key={`${target.kind}-${target.id}-${target.advanceId || ''}-${target.totalAmount}`}
+      target={target}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
+function CombinedSettleModalBody({
+  target,
+  onClose,
+  onConfirm,
+}: {
+  target: CombinedSettleTarget;
+  onClose: () => void;
+  onConfirm: CombinedSettleModalProps['onConfirm'];
+}) {
+  const [selectedMode, setSelectedMode] = useState<'all' | 'oldest' | 'partial'>('all');
+  const [customAmount, setCustomAmount] = useState<string>(() =>
+    String(Math.round(target.totalAmount / 2))
+  );
 
   const parsedCustom = Math.max(0, Number(customAmount) || 0);
   const maxAllowed = target.maxAmount !== undefined ? Math.max(target.totalAmount, target.maxAmount) : undefined;

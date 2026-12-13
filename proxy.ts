@@ -70,7 +70,8 @@ export default async function proxy(request: NextRequest) {
     isGuestOnlyAuthPage ||
     pathname.startsWith('/reset-password') ||
     pathname.startsWith('/accept-invite') ||
-    pathname.startsWith('/auth/callback');
+    pathname.startsWith('/auth/callback') ||
+    pathname.startsWith('/release-notes');
 
   // Verify email confirmation status
   const isEmailVerified = user && Boolean(user.email_confirmed_at);

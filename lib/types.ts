@@ -81,6 +81,7 @@ export interface LoanAdvance {
 export interface LoanRepayment {
   id: string;
   borrowerId: string;
+  advanceId?: string;
   installmentNum: number;
   dueDate: string;
   amount: number;

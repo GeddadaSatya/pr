@@ -1,18 +1,31 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useFinance } from '@/components/context/finance-context';
+import { maskSensitiveAmounts } from '@/lib/privacy-mask';
 
 export function NotificationsDrawer() {
   const {
     isNotificationsDrawerOpen,
     closeNotificationsDrawer,
     notifications,
+    privacyMode,
     markNotificationRead,
     markAllNotificationsRead,
     dismissNotification,
     setActiveTab,
   } = useFinance();
+
+  useEffect(() => {
+    if (!isNotificationsDrawerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeNotificationsDrawer();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isNotificationsDrawerOpen, closeNotificationsDrawer]);
 
   if (!isNotificationsDrawerOpen) return null;
 
@@ -94,7 +107,9 @@ export function NotificationsDrawer() {
                       >
                         <span className="material-symbols-outlined text-xs">{style.icon}</span>
                       </div>
-                      <span className="font-bold text-xs text-slate-900 leading-snug">{notif.title}</span>
+                      <span className="font-bold text-xs text-slate-900 leading-snug">
+                        {maskSensitiveAmounts(notif.title, privacyMode)}
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -106,7 +121,9 @@ export function NotificationsDrawer() {
                     </button>
                   </div>
 
-                  <p className="text-[11px] text-slate-600 leading-relaxed pl-8">{notif.description}</p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed pl-8">
+                    {maskSensitiveAmounts(notif.description, privacyMode)}
+                  </p>
 
                   <div className="flex items-center justify-between pl-8 pt-1 text-[10px] text-slate-400">
                     <span>{notif.timestamp}</span>

@@ -1,10 +1,17 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useFinance } from '@/components/context/finance-context';
-import { formatCurrency } from '@/lib/utils';
 import { groupPeerReceivablesByFriend } from '@/lib/due-aggregator';
+
+function formatInrDelta(value: number): string {
+  return Math.abs(value).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 import { CombinedSettleModal, CombinedSettleTarget } from './combined-settle-modal';
+import { toLocalIsoDate, getOffsetLocalIsoDate } from '@/lib/date-utils';
 
 interface DailyFlowKpiProps {
   onOpenDayLedger?: () => void;
@@ -16,18 +23,22 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
   const [expandedFriendKey, setExpandedFriendKey] = useState<string | null>(null);
   const [settleTarget, setSettleTarget] = useState<CombinedSettleTarget | null>(null);
 
+  const todayIsoKey = toLocalIsoDate();
+  const yesterdayIsoKey = getOffsetLocalIsoDate(-1);
+
   // Dynamic calculations based on active expenses
   const todayExpenses = expenses.filter(
     (e) =>
       (e.dateTime || '').toLowerCase().includes('today') ||
       (e.dateTime || '').toLowerCase().includes('just now') ||
-      (isDemoSession && e.dateKey === '2026-10-28')
+      e.dateKey === todayIsoKey
   );
   const todayOutflow = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-  const yesterdayExpenses = expenses.filter((e) =>
-    (e.dateTime || '').toLowerCase().includes('yesterday') ||
-    (isDemoSession && e.dateKey === '2026-10-27')
+  const yesterdayExpenses = expenses.filter(
+    (e) =>
+      (e.dateTime || '').toLowerCase().includes('yesterday') ||
+      e.dateKey === yesterdayIsoKey
   );
   const yesterdayOutflow = yesterdayExpenses.reduce((sum, e) => sum + e.amount, 0);
 
@@ -155,12 +166,12 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
                   {inflowDiff >= 0 ? (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/60 text-[10px] md:text-[11px] font-bold">
                       <span className="material-symbols-outlined text-xs">trending_up</span>
-                      +{privacyMode ? '•••' : `₹${inflowDiff.toLocaleString('en-IN')}`} (+{inflowPercent}%)
+                      +{privacyMode ? '•••' : `₹${formatInrDelta(inflowDiff)}`} (+{inflowPercent}%)
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200/60 text-[10px] md:text-[11px] font-bold">
                       <span className="material-symbols-outlined text-xs">trending_down</span>
-                      -{privacyMode ? '•••' : `₹${Math.abs(inflowDiff).toLocaleString('en-IN')}`} ({inflowPercent}%)
+                      -{privacyMode ? '•••' : `₹${formatInrDelta(inflowDiff)}`} ({inflowPercent}%)
                     </span>
                   )}
                 </div>
@@ -218,13 +229,13 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
                     /* Favorable: Spent less today than yesterday (Down -> trending_down in red) */
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200/60 text-[10px] md:text-[11px] font-bold">
                       <span className="material-symbols-outlined text-xs">trending_down</span>
-                      -{privacyMode ? '•••' : `₹${Math.abs(outflowDiff).toLocaleString('en-IN')}`} ({outflowPercent}%)
+                      -{privacyMode ? '•••' : `₹${formatInrDelta(outflowDiff)}`} ({outflowPercent}%)
                     </span>
                   ) : outflowDiff > 0 ? (
                     /* Higher spend today than yesterday (Up -> trending_up in green) */
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/60 text-[10px] md:text-[11px] font-bold">
                       <span className="material-symbols-outlined text-xs">trending_up</span>
-                      +{privacyMode ? '•••' : `₹${outflowDiff.toLocaleString('en-IN')}`} (+{outflowPercent}%)
+                      +{privacyMode ? '•••' : `₹${formatInrDelta(outflowDiff)}`} (+{outflowPercent}%)
                     </span>
                   ) : (
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] md:text-[11px] font-semibold">
@@ -257,16 +268,6 @@ export function DailyFlowKpi({ onOpenDayLedger }: DailyFlowKpiProps = {}) {
             pendingReceivables.length > 0 ? 'cursor-pointer select-none group/banner' : ''
           }`}
           title={pendingReceivables.length > 0 ? (isPendingExpanded ? 'Click to collapse advances' : 'Click to view all advances') : undefined}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              if (pendingReceivables.length > 0) {
-                setIsPendingExpanded(!isPendingExpanded);
-              }
-            }
-          }}
         >
           {/* Status Label & Amount */}
           <div className="flex items-center gap-2 min-w-0">

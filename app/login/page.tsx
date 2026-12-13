@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
 import { AuthIntroOverlay } from '@/components/auth/auth-intro-overlay';
@@ -68,6 +67,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
   const [registerSubmitted, setRegisterSubmitted] = useState(false);
   const [authScreenVisible, setAuthScreenVisible] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<'privacy' | 'terms' | 'security' | null>(null);
   const { resolvedTheme, toggleTheme } = useTheme();
 
   // Sync mode with hash fragment (#forgot, #register, #invite, #reset, #login)
@@ -79,7 +79,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
         return;
       }
       if (hash.includes('type=recovery') || hash.includes('#reset')) {
-        window.location.href = '/reset-password' + window.location.hash;
+        router.replace('/reset-password' + window.location.hash);
         return;
       }
       if (hash.includes('type=invite') || hash.includes('#invite')) {
@@ -102,19 +102,19 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
     handleHashSync();
     window.addEventListener('hashchange', handleHashSync);
     return () => window.removeEventListener('hashchange', handleHashSync);
-  }, []);
+  }, [defaultMode, router]);
 
   // Listen for Supabase recovery / session events
   useEffect(() => {
     const supabase = createClient();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
-        window.location.href = '/reset-password';
+        router.replace('/reset-password');
         return;
       }
       if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
         if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) {
-          window.location.href = '/reset-password' + window.location.hash;
+          router.replace('/reset-password' + window.location.hash);
           return;
         }
         if (mode !== 'invite') {
@@ -182,8 +182,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
         router.push('/');
         router.refresh();
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'An unexpected authentication error occurred.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected authentication error occurred.');
     } finally {
       setLoading(false);
     }
@@ -282,8 +282,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
       }
 
       setRegisterSubmitted(true);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'An unexpected error occurred during account creation.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred during account creation.');
     } finally {
       setLoading(false);
     }
@@ -338,8 +338,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
         } catch {}
         switchMode('login');
       }, 1500);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to accept invitation.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to accept invitation.');
     } finally {
       setLoading(false);
     }
@@ -400,8 +400,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
         } catch {}
         switchMode('login');
       }, 1500);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to update security password.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to update security password.');
     } finally {
       setLoading(false);
     }
@@ -427,8 +427,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
       } else {
         setSuccessMessage(`A fresh verification link has been sent to ${email.trim()}. Please check your email.`);
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to resend verification email.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to resend verification email.');
     } finally {
       setResending(false);
     }
@@ -437,6 +437,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
   // Demo Fallback Mode
   const handleDemoAccess = () => {
     document.cookie = 'sovereign_demo_session=true; path=/; max-age=604800; SameSite=Lax';
+    // Full load guarantees proxy.ts sees the newly set demo cookie and mounts a clean session
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = '/';
   };
 
@@ -686,6 +688,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                           className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
                           id="work-email"
                           name="email"
+                          autoComplete="email"
                           placeholder="you@example.com"
                           required
                           type="email"
@@ -718,6 +721,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                           className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
                           id="password"
                           name="password"
+                          autoComplete="current-password"
                           placeholder="••••••••••••"
                           required
                           type={showPassword ? 'text' : 'password'}
@@ -768,7 +772,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       <button
                         type="button"
                         onClick={handleDemoAccess}
-                        className="hidden lg:inline-flex w-full justify-center items-center gap-2 py-2 px-4 rounded-xl border border-slate-200/90 bg-[#fafafa] hover:bg-slate-100 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
+                        className="inline-flex w-full justify-center items-center gap-2 py-2 px-4 rounded-xl border border-slate-200/90 bg-[#fafafa] hover:bg-slate-100 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
                       >
                         <svg className="w-4 h-4 text-[#b48e28]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="10" strokeWidth="1.8" />
@@ -816,6 +820,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                           <input
                             className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
                             id="forgot-email"
+                            name="email"
+                            autoComplete="email"
                             placeholder="you@example.com"
                             required
                             type="email"
@@ -881,6 +887,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         <input
                           className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reg-name"
+                          name="name"
+                          autoComplete="name"
                           placeholder="Your Name"
                           required
                           type="text"
@@ -896,6 +904,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         <input
                           className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reg-email-input"
+                          name="email"
+                          autoComplete="email"
                           placeholder="you@example.com"
                           required
                           type="email"
@@ -913,6 +923,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                             <input
                               className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                               id="reg-pass-input"
+                              name="new-password"
+                              autoComplete="new-password"
                               placeholder="Min 6 chars"
                               required
                               type={showPassword ? 'text' : 'password'}
@@ -946,6 +958,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                             <input
                               className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                               id="reg-confirm-input"
+                              name="confirm-password"
+                              autoComplete="new-password"
                               placeholder="Repeat"
                               required
                               type={showConfirmPassword ? 'text' : 'password'}
@@ -1009,6 +1023,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         <input
                           className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="invite-password"
+                          name="new-password"
+                          autoComplete="new-password"
                           placeholder="Minimum 6 characters"
                           required
                           type={showPassword ? 'text' : 'password'}
@@ -1043,6 +1059,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         <input
                           className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="invite-confirm"
+                          name="confirm-password"
+                          autoComplete="new-password"
                           placeholder="Repeat password"
                           required
                           type={showConfirmPassword ? 'text' : 'password'}
@@ -1104,6 +1122,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         <input
                           className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reset-password"
+                          name="new-password"
+                          autoComplete="new-password"
                           placeholder="Minimum 6 characters"
                           required
                           type={showPassword ? 'text' : 'password'}
@@ -1138,6 +1158,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         <input
                           className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reset-confirm"
+                          name="confirm-password"
+                          autoComplete="new-password"
                           placeholder="Repeat new password"
                           required
                           type={showConfirmPassword ? 'text' : 'password'}
@@ -1314,14 +1336,61 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
           <p className="text-[11px] lg:text-xs text-slate-500 font-normal">© 2026 Personal Tracker. All rights reserved.</p>
           {/* Legal Links */}
           <div className="flex items-center gap-2.5 lg:gap-3 text-[11px] lg:text-xs text-slate-500 font-medium">
-            <a className="hover:text-slate-700 transition" href="#privacy">Privacy Policy</a>
+            <button type="button" className="hover:text-slate-700 transition cursor-pointer" onClick={() => setLegalDoc('privacy')}>Privacy Policy</button>
             <span>•</span>
-            <a className="hover:text-slate-700 transition" href="#terms">Terms of Service</a>
+            <button type="button" className="hover:text-slate-700 transition cursor-pointer" onClick={() => setLegalDoc('terms')}>Terms of Service</button>
             <span>•</span>
-            <a className="hover:text-slate-700 transition" href="#security">Security Status</a>
+            <button type="button" className="hover:text-slate-700 transition cursor-pointer" onClick={() => setLegalDoc('security')}>Security Status</button>
           </div>
         </div>
       </footer>
+
+      {legalDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLegalDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-serif text-lg font-bold text-slate-900">
+                {legalDoc === 'privacy'
+                  ? 'Privacy Policy'
+                  : legalDoc === 'terms'
+                  ? 'Terms of Service'
+                  : 'Security & Ledger Isolation'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLegalDoc(null)}
+                aria-label="Close legal dialog"
+                className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {legalDoc === 'privacy' &&
+                'Personal Tracker (Wealth Command) isolates every authenticated ledger under user-scoped PostgreSQL Row Level Security policies. Demo Mode data remains strictly local inside your browser under wt_demo_* and never synchronizes with live financial records.'}
+              {legalDoc === 'terms' &&
+                'You retain full ownership of all personal financial entries, loan promissory notes, and attachments you record. Always verify independent tax or legal schedules before making financial settlements.'}
+              {legalDoc === 'security' &&
+                'All sessions use Supabase JWT authentication, HTTPS transport security headers (CSP, X-Frame-Options DENY, nosniff), private storage buckets, and Privacy Mode masking with 5-digit PIN authorization.'}
+            </p>
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setLegalDoc(null)}
+                className="px-4 py-2 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
