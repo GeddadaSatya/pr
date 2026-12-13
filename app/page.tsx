@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { FinanceProvider } from '@/components/context/finance-context';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
@@ -34,10 +34,13 @@ import { DashboardShimmer } from '@/components/ui/shimmer-skeleton';
 import { toLocalIsoDate } from '@/lib/date-utils';
 
 function DashboardContent() {
-  const { activeTab, setActiveTab, isCollapsed, isHydrating } = useFinance();
+  const { activeTab, setActiveTab, isCollapsed, isHydrating, signOut } = useFinance();
   const [previousTab, setPreviousTab] = useState<'overview' | 'expenses'>('expenses');
   const todayDateKey = toLocalIsoDate();
   const [selectedDateKey, setSelectedDateKey] = useState(todayDateKey);
+  const [showBackLogoutModal, setShowBackLogoutModal] = useState(false);
+  const [isBackLoggingOut, setIsBackLoggingOut] = useState(false);
+  const isLoggingOutRef = useRef(false);
 
   // Recovery Interceptor: If user arrives at root with password recovery tokens, immediately forward to /reset-password
   React.useEffect(() => {
@@ -63,6 +66,71 @@ function DashboardContent() {
       return () => subscription.unsubscribe();
     } catch {}
   }, []);
+
+  // Block BFCache dashboard restoration after logout / external history navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const verifySessionOnRestore = async (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      const hasDemoCookie = document.cookie.includes('sovereign_demo_session=true');
+      if (hasDemoCookie) return;
+      try {
+        const supabase = createClient();
+        const { data } = await supabase.auth.getUser();
+        if (data?.user?.email_confirmed_at) return;
+      } catch {}
+      window.location.replace('/login');
+    };
+    window.addEventListener('pageshow', verifySessionOnRestore);
+    return () => window.removeEventListener('pageshow', verifySessionOnRestore);
+  }, []);
+
+  // Intercept browser Back arrow on the dashboard with a Logout confirmation dialog
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const armGuard = () => {
+      try {
+        if (!window.history.state?.dashboardGuard) {
+          window.history.pushState({ dashboardGuard: true }, '', window.location.href);
+        }
+      } catch {}
+    };
+    armGuard();
+
+    const handlePopState = () => {
+      if (isLoggingOutRef.current) return;
+      try {
+        window.history.pushState({ dashboardGuard: true }, '', window.location.href);
+      } catch {}
+      setShowBackLogoutModal(true);
+    };
+
+    window.addEventListener('pointerdown', armGuard, { passive: true });
+    window.addEventListener('keydown', armGuard, { passive: true });
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('pointerdown', armGuard);
+      window.removeEventListener('keydown', armGuard);
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showBackLogoutModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isBackLoggingOut) {
+        setShowBackLogoutModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showBackLogoutModal, isBackLoggingOut]);
+
+  const handleConfirmBackLogout = async () => {
+    isLoggingOutRef.current = true;
+    setIsBackLoggingOut(true);
+    await signOut();
+  };
 
   const handleOpenDayLedger = (dateKey: string = todayDateKey) => {
     setPreviousTab(activeTab === 'expenses' ? 'expenses' : 'overview');
@@ -152,6 +220,50 @@ function DashboardContent() {
       <SearchModal />
       <NotificationsDrawer />
       <InteractiveTourOverlay />
+
+      {showBackLogoutModal && (
+        <div
+          className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="back-logout-title"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl max-w-sm w-full border border-slate-200 dark:border-slate-700 flex flex-col gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-[#b48e28] dark:text-[#f7d046] border border-[#d4af37]/30 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-xl">logout</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 id="back-logout-title" className="font-serif font-bold text-slate-900 dark:text-white text-base">
+                  Log Out &amp; Leave Dashboard?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Navigating back will end your active Wealth Command session and lock your financial workspace.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={isBackLoggingOut}
+                onClick={() => setShowBackLogoutModal(false)}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Stay on Dashboard
+              </button>
+              <button
+                type="button"
+                disabled={isBackLoggingOut}
+                onClick={handleConfirmBackLogout}
+                className="h-9 px-4 rounded-xl bg-[#0f172a] hover:bg-slate-800 dark:bg-[#f7d046] dark:hover:bg-[#ecc135] text-white dark:text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-xs disabled:opacity-60"
+              >
+                {isBackLoggingOut ? 'Signing Out...' : 'Log Out & Leave'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

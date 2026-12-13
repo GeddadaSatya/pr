@@ -44,6 +44,7 @@ describe('Live HTTP Security & Route Protection Regression Suite', () => {
     const rootRes = await fetch(`${BASE_URL}/`, { redirect: 'manual' });
     assert.ok(rootRes.status === 307 || rootRes.status === 302);
     assert.match(rootRes.headers.get('location') || '', /\/login$/);
+    assert.match(rootRes.headers.get('cache-control') || '', /no-store/i);
   });
 
   it('blocks open redirects and unverified otp_expired confirmation bypass on /auth/callback (DEF-09 / DEF-18)', async (t) => {

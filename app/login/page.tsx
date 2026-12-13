@@ -434,12 +434,11 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
     }
   };
 
-  // Demo Fallback Mode
+  // Demo Fallback Mode (session-only cookie so closing the browser clears preview access)
   const handleDemoAccess = () => {
-    document.cookie = 'sovereign_demo_session=true; path=/; max-age=604800; SameSite=Lax';
+    document.cookie = 'sovereign_demo_session=true; path=/; SameSite=Lax';
     // Full load guarantees proxy.ts sees the newly set demo cookie and mounts a clean session
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = '/';
+    window.location.replace('/');
   };
 
   return (

@@ -261,16 +261,30 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [borrowers]);
 
-  // Security & Privacy State
-  const [privacyMode, setPrivacyMode] = useState<boolean>(true);
-  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
-  const [privacyPin, setPrivacyPinState] = useState<string>('');
-
   // User-scoped persistent storage prefix ref (ensures data is never overwritten or lost on refresh)
   const storagePrefixRef = useRef<string>('wt_guest_');
   const authUserIdRef = useRef<string | null>(null);
   const notifChannelRef = useRef<ReturnType<ReturnType<typeof createClient>['channel']> | null>(null);
   const settledPayableIdsRef = useRef<Set<string>>(new Set());
+
+  // Security & Privacy State (locked by default; tab-scoped sessionStorage preserves unlock across F5 refresh)
+  const [privacyMode, setPrivacyModeState] = useState<boolean>(true);
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
+  const [privacyPin, setPrivacyPinState] = useState<string>('');
+
+  const setPrivacyMode = useCallback((locked: boolean) => {
+    setPrivacyModeState(locked);
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const key = `${storagePrefixRef.current}privacy_unlocked`;
+        if (!locked) {
+          window.sessionStorage.setItem(key, 'true');
+        } else {
+          window.sessionStorage.removeItem(key);
+        }
+      }
+    } catch {}
+  }, [setPrivacyModeState]);
 
   const newUuid = (): string => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -384,13 +398,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
               'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80',
           });
 
-          // Rehydrate custom user privacy PIN if previously configured
+          // Rehydrate custom user privacy PIN & tab-scoped unlock state
           const userSavedPin = localStorage.getItem(`${userKeyPrefix}privacy_pin`);
           if (userSavedPin) {
             setPrivacyPinState(userSavedPin);
           } else {
             setPrivacyPinState('');
           }
+          try {
+            if (window.sessionStorage?.getItem(`${userKeyPrefix}privacy_unlocked`) === 'true') {
+              setPrivacyModeState(false);
+            }
+          } catch {}
 
           // Check user-scoped storage key with seamless fallback
           const loadUserScoped = <T,>(keySuffix: string, setter: (val: T) => void, fallback: T) => {
@@ -739,6 +758,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         } else {
           setPrivacyPinState('');
         }
+        try {
+          if (window.sessionStorage?.getItem('wt_demo_privacy_unlocked') === 'true') {
+            setPrivacyModeState(false);
+          }
+        } catch {}
 
         // Auto-refresh seeded demo dates when local calendar day changes (Demo Mode only)
         const todayIso = toLocalIsoDate();
@@ -2939,14 +2963,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           localStorage.removeItem(key);
         }
       });
+      Object.keys(window.sessionStorage).forEach((key) => {
+        if (key.startsWith('wt_')) {
+          window.sessionStorage.removeItem(key);
+        }
+      });
     } catch {}
     setIsDemoSessionState(false);
-    setPrivacyMode(true);
+    setPrivacyModeState(true);
     authUserIdRef.current = null;
     storagePrefixRef.current = 'wt_guest_';
-    // Intentional full document reload so proxy.ts re-evaluates cleared auth cookies and drops any in-memory cache
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = '/login';
+    // Intentional full document reload replacing history so proxy.ts re-evaluates cleared auth cookies and drops any in-memory cache
+    window.location.replace('/login');
   };
 
   return (

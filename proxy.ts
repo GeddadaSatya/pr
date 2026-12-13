@@ -76,13 +76,20 @@ export default async function proxy(request: NextRequest) {
   // Verify email confirmation status
   const isEmailVerified = user && Boolean(user.email_confirmed_at);
 
+  const applyNoStore = (res: NextResponse) => {
+    res.headers.set('Cache-Control', 'no-store, no-cache, max-age=0, must-revalidate, private');
+    res.headers.set('Pragma', 'no-cache');
+    res.headers.set('Expires', '0');
+    return res;
+  };
+
   // Requirement 12: Prevent unverified users from accessing protected pages
   if (user && !isEmailVerified && !hasDemoSession) {
     if (!isAuthPage) {
       const url = request.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('error', 'email_not_confirmed');
-      return NextResponse.redirect(url);
+      return applyNoStore(NextResponse.redirect(url));
     }
   }
 
@@ -91,14 +98,18 @@ export default async function proxy(request: NextRequest) {
   if ((isEmailVerified || hasDemoSession) && isGuestOnlyAuthPage) {
     const url = request.nextUrl.clone();
     url.pathname = '/';
-    return NextResponse.redirect(url);
+    return applyNoStore(NextResponse.redirect(url));
   }
 
   // If user is NOT authenticated/verified and visits a protected route, redirect to /login
   if (!isEmailVerified && !hasDemoSession && !isAuthPage) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    return NextResponse.redirect(url);
+    return applyNoStore(NextResponse.redirect(url));
+  }
+
+  if (!isAuthPage) {
+    applyNoStore(supabaseResponse);
   }
 
   return supabaseResponse;
