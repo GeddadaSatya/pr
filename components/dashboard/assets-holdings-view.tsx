@@ -108,10 +108,14 @@ export function AssetsHoldingsView() {
         </button>
       </div>
 
-      {/* KPI Cards Row */}
-      <div data-tour="assets-breakdown" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {/* KPI Cards Row (Horizontal scroll carousel on mobile, 4-col grid on desktop) */}
+      <div
+        data-tour="assets-breakdown"
+        className="flex overflow-x-auto gap-3 py-1 -mx-3.5 px-3.5 scroll-smooth snap-x snap-mandatory scroll-pl-3.5 scroll-pr-3.5 no-scrollbar md:mx-0 md:px-0 md:py-0 md:overflow-visible md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-3.5"
+        style={{ scrollbarWidth: 'none' }}
+      >
         {/* Total Valuation */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[225px] w-[70vw] max-w-[270px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] text-[#76777d] uppercase tracking-wider font-semibold">Total Portfolio Net Worth</span>
             <div className="w-8 h-8 rounded-lg bg-[#fdf8ea] border border-[#d4af37]/30 flex items-center justify-center text-[#9a761e]">
@@ -129,7 +133,7 @@ export function AssetsHoldingsView() {
         </div>
 
         {/* Blended Yield */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[225px] w-[70vw] max-w-[270px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] text-[#76777d] uppercase tracking-wider font-semibold">Blended Annual Yield</span>
             <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
@@ -147,7 +151,7 @@ export function AssetsHoldingsView() {
         </div>
 
         {/* Monthly Passive Flow */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[225px] w-[70vw] max-w-[270px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] text-[#76777d] uppercase tracking-wider font-semibold">Est. Monthly Inflow</span>
             <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-800">
@@ -163,7 +167,7 @@ export function AssetsHoldingsView() {
         </div>
 
         {/* Liquid Coverage */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[225px] w-[70vw] max-w-[270px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] text-[#76777d] uppercase tracking-wider font-semibold">Instant Liquidity</span>
             <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">

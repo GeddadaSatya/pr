@@ -19,6 +19,14 @@
     }
   }
 
+  @media (max-width: 974px) {
+    html {
+      font-size: 13.5px;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+  }
+
   html:has(.auth-viewport),
   body:has(.auth-viewport) {
     background-color: #fbfaf6 !important;
@@ -29,6 +37,7 @@
     margin: 0;
     padding: 0;
     width: 100%;
+    overflow-x: clip;
   }
 
   body {
@@ -211,6 +220,73 @@ h4.font-serif {
   line-height: 18px;
   letter-spacing: -0.01em;
   font-weight: 500;
+}
+
+@media (max-width: 974px) {
+  .font-kpi-val {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .font-headline-lg-mobile {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .font-headline-lg {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .font-headline-md {
+    font-size: 17px;
+    line-height: 23px;
+  }
+
+  .font-headline-sm {
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .font-title-md {
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+
+  .font-body-md {
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  .font-body-sm {
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  .font-label-caps {
+    font-size: 9.5px;
+    line-height: 13px;
+    letter-spacing: 0.06em;
+  }
+
+  .font-label-numeric {
+    font-size: 11.5px;
+    line-height: 16px;
+  }
+
+  .material-symbols-outlined {
+    font-variation-settings: 'OPSZ' 20;
+  }
+
+  .material-symbols-outlined.text-2xl {
+    font-size: 1.2rem !important;
+    line-height: 1.2rem !important;
+  }
+
+  .material-symbols-outlined.text-3xl {
+    font-size: 1.45rem !important;
+    line-height: 1.45rem !important;
+  }
 }
 
 /* Golden Primary Action Button Utility matching Sovereign Yellow CTA */

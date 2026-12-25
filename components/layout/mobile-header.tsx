@@ -21,44 +21,44 @@ export function MobileHeader() {
 
   return (
     <header className="fixed top-0 w-full z-40 bg-[#f7f9fb]/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-slate-200/40 md:hidden">
-      <div className="h-16 px-4 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 flex items-center justify-center shrink-0">
+      <div className="h-14 px-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 flex items-center justify-center shrink-0">
             <Image
               src="/brand-logo-light.png"
               alt="PR Logo"
-              width={36}
-              height={36}
-              className="w-9 h-9 object-contain scale-125 block dark:hidden"
+              width={28}
+              height={28}
+              className="w-7 h-7 object-contain block dark:hidden"
             />
             <Image
               src="/brand-logo-dark.png"
               alt="PR Logo"
-              width={36}
-              height={36}
-              className="w-9 h-9 object-contain scale-125 hidden dark:block"
+              width={28}
+              height={28}
+              className="w-7 h-7 object-contain hidden dark:block"
             />
           </div>
           <div className="flex flex-col">
-            <span className="font-sans text-[12px] text-slate-900 dark:text-white tracking-wide leading-tight uppercase font-bold">
+            <span className="font-sans text-[11px] text-slate-900 dark:text-white tracking-wide leading-tight uppercase font-bold">
               PERSONAL TRACKER
             </span>
-            <span className="font-sans text-[9.5px] text-[#b48e28] dark:text-[#f7d046] leading-tight font-semibold">
+            <span className="font-sans text-[8.5px] text-[#b48e28] dark:text-[#f7d046] leading-tight font-semibold">
               Wealth Command
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {/* Theme Toggle Button for Mobile Navbar */}
           <button
             onClick={toggleTheme}
-            className="w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-slate-950 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+            className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-slate-950 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
             title={mounted && resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle Dark Mode"
             type="button"
           >
-            <span className="material-symbols-outlined text-xl">
+            <span className="material-symbols-outlined text-[17px]">
               {mounted && resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'}
             </span>
           </button>
@@ -66,7 +66,7 @@ export function MobileHeader() {
           {/* Privacy Mode Eye Toggle Button for Mobile Navbar */}
           <button
             onClick={requestRevealPrivacy}
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
+            className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
               privacyMode
                 ? 'bg-amber-50/80 border-amber-300/80 text-[#b48e28]'
                 : 'bg-white border-slate-200 text-slate-700 hover:text-slate-950'
@@ -75,7 +75,7 @@ export function MobileHeader() {
             aria-label="Toggle Privacy Mode"
             type="button"
           >
-            <span className="material-symbols-outlined text-xl">
+            <span className="material-symbols-outlined text-[17px]">
               {privacyMode ? 'visibility_off' : 'visibility'}
             </span>
           </button>
@@ -84,12 +84,12 @@ export function MobileHeader() {
             aria-label="Notifications"
             onClick={openNotificationsDrawer}
             title="Notifications"
-            className="w-9 h-9 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors relative cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors relative cursor-pointer"
             type="button"
           >
-            <span className="material-symbols-outlined text-2xl">notifications</span>
+            <span className="material-symbols-outlined text-[19px]">notifications</span>
             {mounted && unreadNotificationsCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-slate-950 text-white font-extrabold text-[9px] flex items-center justify-center ring-2 ring-white shadow-xs pointer-events-none">
+              <span className="absolute top-0 right-0 min-w-[14px] h-3.5 px-1 rounded-full bg-slate-950 text-white font-extrabold text-[8.5px] flex items-center justify-center ring-2 ring-white shadow-xs pointer-events-none">
                 {unreadNotificationsCount}
               </span>
             )}
@@ -103,9 +103,9 @@ export function MobileHeader() {
           >
             <Image
               alt={userProfile.name}
-              width={32}
-              height={32}
-              className="w-8 h-8 rounded-full object-cover"
+              width={28}
+              height={28}
+              className="w-7 h-7 rounded-full object-cover"
               src={userProfile.avatarUrl}
             />
           </button>

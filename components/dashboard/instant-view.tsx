@@ -237,13 +237,23 @@ function InstantViewBody({
         </div>
       )}
 
-      {/* Top 3 KPI Summary Cards */}
-      <div data-tour="instant-kpis" className={`grid ${isMobileSheet ? 'grid-cols-3 gap-2' : 'grid-cols-1 sm:grid-cols-3 gap-4'}`}>
+      {/* Top 3 KPI Summary Cards (Horizontal scroll carousel on mobile, 3-col grid on desktop) */}
+      <div
+        data-tour="instant-kpis"
+        className={
+          isMobileSheet
+            ? 'flex overflow-x-auto gap-2.5 py-1 -mx-4 px-4 scroll-smooth snap-x snap-mandatory no-scrollbar'
+            : 'flex overflow-x-auto gap-3 py-1 -mx-3.5 px-3.5 scroll-smooth snap-x snap-mandatory scroll-pl-3.5 scroll-pr-3.5 no-scrollbar md:mx-0 md:px-0 md:py-0 md:overflow-visible md:grid md:grid-cols-3 md:gap-4'
+        }
+        style={{ scrollbarWidth: 'none' }}
+      >
         {/* To Collect */}
         <div
           onClick={() => navigateAndClose('lending')}
           className={`bg-white rounded-2xl border border-slate-200/80 ${
-            isMobileSheet ? 'p-3' : 'p-4 md:p-5'
+            isMobileSheet
+              ? 'min-w-[180px] w-[56vw] max-w-[225px] shrink-0 snap-start p-3'
+              : 'min-w-[225px] w-[70vw] max-w-[275px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none p-4 md:p-5'
           } shadow-2xs cursor-pointer hover:border-[#d4af37]/50 transition-all`}
         >
           <div className="flex items-center justify-between gap-1">
@@ -264,7 +274,9 @@ function InstantViewBody({
         <div
           onClick={() => navigateAndClose('payables')}
           className={`bg-white rounded-2xl border border-slate-200/80 ${
-            isMobileSheet ? 'p-3' : 'p-4 md:p-5'
+            isMobileSheet
+              ? 'min-w-[180px] w-[56vw] max-w-[225px] shrink-0 snap-start p-3'
+              : 'min-w-[225px] w-[70vw] max-w-[275px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none p-4 md:p-5'
           } shadow-2xs cursor-pointer hover:border-red-300 transition-all`}
         >
           <div className="flex items-center justify-between gap-1">
@@ -285,7 +297,9 @@ function InstantViewBody({
         <div
           onClick={() => navigateAndClose('assets')}
           className={`bg-white rounded-2xl border border-[#d4af37]/50 ${
-            isMobileSheet ? 'p-3' : 'p-4 md:p-5'
+            isMobileSheet
+              ? 'min-w-[180px] w-[56vw] max-w-[225px] shrink-0 snap-start p-3'
+              : 'min-w-[225px] w-[70vw] max-w-[275px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none p-4 md:p-5'
           } shadow-2xs cursor-pointer hover:border-[#d4af37] transition-all`}
         >
           <div className="flex items-center justify-between gap-1">

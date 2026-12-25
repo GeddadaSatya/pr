@@ -122,14 +122,14 @@ export function KpiCarousel() {
       {/* Cards Carousel */}
       <div
         ref={carouselRef}
-        className="flex overflow-x-auto gap-4 py-1 -mx-4 px-4 md:mx-0 md:px-0 scroll-smooth snap-x snap-mandatory scroll-pl-4 scroll-pr-4 md:scroll-pl-0 md:scroll-pr-0 no-scrollbar"
+        className="flex overflow-x-auto gap-3 md:gap-4 py-1 -mx-3.5 px-3.5 md:mx-0 md:px-0 scroll-smooth snap-x snap-mandatory scroll-pl-3.5 scroll-pr-3.5 md:scroll-pl-0 md:scroll-pr-0 no-scrollbar"
         style={{ scrollbarWidth: 'none' }}
       >
         {/* Card 1: Total Property & Assets */}
         <div
           data-tour="ov-assets-card"
           onClick={() => setActiveTab('assets')}
-          className="min-w-[280px] w-[82vw] max-w-[340px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden cursor-pointer hover:border-[#d4af37]/60 transition-colors"
+          className="min-w-[250px] w-[78vw] max-w-[300px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden cursor-pointer hover:border-[#d4af37]/60 transition-colors"
         >
           <div className="absolute top-0 left-0 right-0 h-1 bg-[#fed65b]"></div>
           <div className="flex justify-between items-start">
@@ -163,7 +163,7 @@ export function KpiCarousel() {
         </div>
 
         {/* Card 2: Money You Owe (Debts) */}
-        <div data-tour="ov-debts-card" className="min-w-[280px] w-[82vw] max-w-[340px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
+        <div data-tour="ov-debts-card" className="min-w-[250px] w-[78vw] max-w-[300px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-red-600"></div>
           <div className="flex justify-between items-start">
             <div className="flex flex-col">
@@ -210,7 +210,7 @@ export function KpiCarousel() {
         </div>
 
         {/* Card 3: Money Lent to Others */}
-        <div className="min-w-[280px] w-[82vw] max-w-[340px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
+        <div className="min-w-[250px] w-[78vw] max-w-[300px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-500"></div>
           <div className="flex justify-between items-start">
             <div className="flex flex-col">
@@ -245,7 +245,7 @@ export function KpiCarousel() {
         </div>
 
         {/* Card 4: Expense Budget Status */}
-        <div className="min-w-[280px] w-[82vw] max-w-[340px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
+        <div className="min-w-[250px] w-[78vw] max-w-[300px] md:w-[calc(50%-0.5rem)] md:max-w-none md:min-w-[320px] shrink-0 snap-start bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between gap-4 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-[#d4af37]"></div>
           <div className="flex justify-between items-start">
             <div className="flex flex-col">

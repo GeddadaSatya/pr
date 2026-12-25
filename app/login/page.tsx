@@ -485,11 +485,11 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
         }`}
       >
         {/* Mobile Brand Header (Shown only on < lg) */}
-        <div className="lg:hidden w-full max-w-md mx-auto text-center mb-5">
-          <h1 className="font-sans text-[22px] font-extrabold tracking-tight text-slate-900 dark:text-white uppercase">
+        <div className="lg:hidden w-full max-w-md mx-auto text-center mb-4">
+          <h1 className="font-sans text-lg font-extrabold tracking-tight text-slate-900 dark:text-white uppercase">
             PERSONAL TRACKER
           </h1>
-          <p className="font-sans text-xs font-semibold text-[#9a761e] dark:text-[#f7d046] mt-1 tracking-tight">
+          <p className="font-sans text-[11px] font-semibold text-[#9a761e] dark:text-[#f7d046] mt-0.5 tracking-tight">
             Track Today. Stay Ahead Tomorrow.
           </p>
         </div>

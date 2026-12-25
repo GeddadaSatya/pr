@@ -284,10 +284,13 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         </button>
       </div>
 
-      {/* 3 Top Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-5 w-full">
+      {/* 3 Top Summary KPI Cards (Horizontal scroll carousel on mobile, 3-col grid on desktop) */}
+      <div
+        className="flex overflow-x-auto gap-3 py-1 -mx-3.5 px-3.5 scroll-smooth snap-x snap-mandatory scroll-pl-3.5 scroll-pr-3.5 no-scrollbar md:mx-0 md:px-0 md:py-0 md:overflow-visible md:grid md:grid-cols-3 md:gap-5 w-full"
+        style={{ scrollbarWidth: 'none' }}
+      >
         {/* Card 1: DAILY AVERAGE SPEND */}
-        <div className="bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[155px] h-full relative overflow-hidden">
+        <div className="min-w-[235px] w-[74vw] max-w-[285px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[140px] md:min-h-[155px] h-full relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-[#fed65b]" />
           <div className="flex items-start justify-between">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
@@ -319,7 +322,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         </div>
 
         {/* Card 2: TOTAL SPENT THIS MONTH */}
-        <div className="bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[155px] h-full relative overflow-hidden">
+        <div className="min-w-[235px] w-[74vw] max-w-[285px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[140px] md:min-h-[155px] h-full relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-red-600" />
           <div className="flex items-start justify-between">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
@@ -352,7 +355,7 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
         </div>
 
         {/* Card 3: NOTEBOOK ENTRIES */}
-        <div className="bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[155px] h-full relative overflow-hidden">
+        <div className="min-w-[235px] w-[74vw] max-w-[285px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[140px] md:min-h-[155px] h-full relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-500" />
           <div className="flex items-start justify-between">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
@@ -610,23 +613,23 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse table-fixed min-w-[760px]">
+            <table className="w-full text-left border-collapse table-fixed min-w-[820px]">
               <colgroup>
-                <col className="w-[30%]" />
-                <col className="w-[19%]" />
-                <col className="w-[18%]" />
+                <col className="w-[29%]" />
+                <col className="w-[23%]" />
+                <col className="w-[17%]" />
                 <col className="w-[13%]" />
-                <col className="w-[12%]" />
-                <col className="w-[8%]" />
+                <col className="w-[11%]" />
+                <col className="w-[7%]" />
               </colgroup>
               <thead>
                 <tr className="text-slate-500 text-[11px] uppercase tracking-wider bg-slate-50 border-b border-slate-200/80 font-bold">
-                  <th className="py-2.5 px-4 w-[30%] text-xs font-semibold text-left">EXPENSE ITEM</th>
-                  <th className="py-2.5 px-4 w-[19%] text-xs font-semibold text-center">CATEGORY</th>
-                  <th className="py-2.5 px-4 w-[18%] text-xs font-semibold text-left">PAID WITH</th>
-                  <th className="py-2.5 px-4 w-[13%] text-xs font-semibold text-left">DATE &amp; TIME</th>
-                  <th className="py-2.5 px-4 w-[12%] text-xs font-semibold text-right">AMOUNT</th>
-                  <th className="py-2.5 px-2 w-[8%] text-xs font-semibold text-center">ACTION</th>
+                  <th className="py-2.5 px-4 text-xs font-semibold text-left">EXPENSE ITEM</th>
+                  <th className="py-2.5 px-4 text-xs font-semibold text-center">CATEGORY</th>
+                  <th className="py-2.5 px-4 text-xs font-semibold text-left">PAID WITH</th>
+                  <th className="py-2.5 px-4 text-xs font-semibold text-left">DATE &amp; TIME</th>
+                  <th className="py-2.5 px-4 text-xs font-semibold text-right">AMOUNT</th>
+                  <th className="py-2.5 px-2 text-xs font-semibold text-center">ACTION</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -672,10 +675,10 @@ export function ExpenseNotebookView({ onOpenDayLedger }: ExpenseNotebookViewProp
                         </div>
                       </td>
 
-                      {/* Category Pill - Standardized equal width and center aligned */}
-                      <td className="w-[20%] py-3.5 px-4 text-center">
+                      {/* Category Pill - Standardized fit inside column */}
+                      <td className="py-3.5 px-3 text-center">
                         <span
-                          className={`inline-flex items-center justify-center text-center px-2.5 h-7 rounded-full text-xs font-semibold whitespace-nowrap w-[185px] shadow-2xs ${getCategoryPillClass(
+                          className={`inline-flex items-center justify-center text-center px-3 h-6.5 rounded-full text-[11px] font-semibold whitespace-nowrap max-w-full shadow-2xs ${getCategoryPillClass(
                             item.category
                           )}`}
                         >

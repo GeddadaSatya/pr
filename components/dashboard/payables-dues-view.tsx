@@ -132,10 +132,13 @@ export function PayablesDuesView() {
         </div>
       </div>
 
-      {/* 3 Top KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-5 w-full">
+      {/* 3 Top KPI Cards (Horizontal scroll carousel on mobile, 3-col grid on desktop) */}
+      <div
+        className="flex overflow-x-auto gap-3 py-1 -mx-3.5 px-3.5 scroll-smooth snap-x snap-mandatory scroll-pl-3.5 scroll-pr-3.5 no-scrollbar md:mx-0 md:px-0 md:py-0 md:overflow-visible md:grid md:grid-cols-3 md:gap-5 w-full"
+        style={{ scrollbarWidth: 'none' }}
+      >
         {/* Card 1: TOTAL OUTSTANDING PAYABLES */}
-        <div className="bg-white p-4 md:p-5 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[145px]">
+        <div className="min-w-[240px] w-[74vw] max-w-[290px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[135px] md:min-h-[145px]">
           <div className="flex items-start justify-between">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               TOTAL OUTSTANDING PAYABLES
@@ -161,7 +164,7 @@ export function PayablesDuesView() {
         </div>
 
         {/* Card 2: DUE WITHIN 7 DAYS */}
-        <div className="bg-white p-4 md:p-5 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[145px]">
+        <div className="min-w-[240px] w-[74vw] max-w-[290px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[135px] md:min-h-[145px]">
           <div className="flex items-start justify-between">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               DUE WITHIN 7 DAYS
@@ -194,7 +197,7 @@ export function PayablesDuesView() {
         </div>
 
         {/* Card 3: AUTO-SCHEDULED ACH */}
-        <div className="bg-white p-4 md:p-5 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[145px]">
+        <div className="min-w-[240px] w-[74vw] max-w-[290px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col justify-between min-h-[135px] md:min-h-[145px]">
           <div className="flex items-start justify-between">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               AUTO-SCHEDULED ACH
@@ -379,13 +382,13 @@ export function PayablesDuesView() {
         {/* Master Ledger Table */}
         <div className="rounded-xl border border-slate-200/80 overflow-hidden shadow-2xs bg-white">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse table-fixed min-w-[840px]">
+            <table className="w-full text-left border-collapse table-fixed min-w-[880px]">
               <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[16%]" />
+                <col className="w-[19%]" />
+                <col className="w-[19%]" />
                 <col className="w-[13%]" />
-                <col className="w-[14%]" />
-                <col className="w-[14%]" />
+                <col className="w-[13%]" />
+                <col className="w-[13%]" />
                 <col className="w-[10%]" />
                 <col className="w-[13%]" />
               </colgroup>
@@ -430,9 +433,9 @@ export function PayablesDuesView() {
                         </td>
 
                         {/* Category */}
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3.5 px-3 text-center">
                           <span
-                            className={`inline-flex items-center justify-center text-center px-2.5 h-7 rounded-full text-xs font-semibold whitespace-nowrap w-[170px] shadow-2xs ${getCategoryPill(
+                            className={`inline-flex items-center justify-center text-center px-3 h-6.5 rounded-full text-[11px] font-semibold whitespace-nowrap max-w-full shadow-2xs ${getCategoryPill(
                               item.category
                             )}`}
                           >

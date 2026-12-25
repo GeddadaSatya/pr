@@ -848,10 +848,14 @@ export function LoansInterestView() {
         </div>
       </div>
 
-      {/* Key Metrics Row (Executive Sovereign Light Luxury Cards - 5 Cards) */}
-      <div data-tour="loan-summary" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {/* Key Metrics Row (Horizontal scroll carousel on mobile, 5-col grid on desktop) */}
+      <div
+        data-tour="loan-summary"
+        className="flex overflow-x-auto gap-3 py-1 -mx-3.5 px-3.5 scroll-smooth snap-x snap-mandatory scroll-pl-3.5 scroll-pr-3.5 no-scrollbar md:mx-0 md:px-0 md:py-0 md:overflow-visible md:grid md:grid-cols-2 lg:grid-cols-5 md:gap-3.5"
+        style={{ scrollbarWidth: 'none' }}
+      >
         {/* Total Lent */}
-        <div className="bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[220px] w-[68vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Total Lent
@@ -878,7 +882,7 @@ export function LoansInterestView() {
         </div>
 
         {/* Interest to Earn */}
-        <div className="bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[220px] w-[68vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Interest to Earn
@@ -906,7 +910,7 @@ export function LoansInterestView() {
         </div>
 
         {/* Expected Back */}
-        <div className="bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[220px] w-[68vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Expected Back
@@ -931,7 +935,7 @@ export function LoansInterestView() {
         </div>
 
         {/* Monthly Inflow */}
-        <div className="bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[220px] w-[68vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Monthly Inflow
@@ -957,7 +961,7 @@ export function LoansInterestView() {
         </div>
 
         {/* Repayment Rate */}
-        <div className="bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
+        <div className="min-w-[220px] w-[68vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white p-4 md:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:border-[#d4af37]/40 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="font-label-caps text-[10px] md:text-[11px] uppercase text-slate-500 font-bold tracking-wider">
               Repayment Rate

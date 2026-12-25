@@ -29,71 +29,71 @@ export function CommandStrip() {
   return (
     <div className="flex flex-col w-full">
       {/* Mobile View (< 780px) */}
-      <div className="flex flex-col gap-3 md:hidden">
+      <div className="flex flex-col gap-2.5 md:hidden">
         {/* Header Welcome Greeting */}
-        <div className="flex flex-col gap-1 pt-1">
-          <div className="flex items-center justify-between">
-            <h1 className="font-headline-lg-mobile text-2xl text-slate-900 font-semibold tracking-tight">
+        <div className="flex flex-col gap-0.5 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="font-headline-lg-mobile text-lg text-slate-900 font-semibold tracking-tight leading-snug">
               {greeting.greeting}
             </h1>
             <button
               type="button"
               onClick={handleShuffleGreeting}
-              className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-[#b48e28] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-6.5 h-6.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-[#b48e28] flex items-center justify-center transition-colors cursor-pointer shrink-0"
               title="Shuffle greeting"
               aria-label="New greeting"
             >
-              <span className="material-symbols-outlined text-base">refresh</span>
+              <span className="material-symbols-outlined text-[15px]">refresh</span>
             </button>
           </div>
-          <p className="font-body-sm text-xs text-slate-500">
+          <p className="font-body-sm text-[11px] text-slate-500">
             {todayDateText} • {greeting.subtitle}
           </p>
         </div>
 
         {/* Sovereign Quick Actions Bar */}
-        <div data-tour="ov-quick-actions" className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1 -mx-4 px-4">
+        <div data-tour="ov-quick-actions" className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 -mx-3.5 px-3.5">
           {/* Golden Primary Action */}
           <button
             onClick={() => openModal('expense')}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold shadow-xs hover:shadow active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f7d046] hover:bg-[#ecc135] text-slate-950 font-bold shadow-xs hover:shadow active:scale-95 transition-all shrink-0 cursor-pointer"
             type="button"
           >
             <span
-              className="material-symbols-outlined text-lg leading-none"
+              className="material-symbols-outlined text-[15px] leading-none"
               style={{ fontVariationSettings: "'FILL' 1" }}
             >
               add
             </span>
-            <span className="font-title-md text-sm font-bold tracking-tight">+ Add Transaction</span>
+            <span className="text-xs font-bold tracking-tight">Add Transaction</span>
           </button>
 
           {/* Crisp Sub-actions */}
           <button
             onClick={() => openModal('expense')}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white text-slate-800 shadow-sm border border-slate-200/80 hover:bg-slate-50 active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-800 shadow-2xs border border-slate-200/80 hover:bg-slate-50 active:scale-95 transition-all shrink-0 cursor-pointer"
             type="button"
           >
-            <span className="material-symbols-outlined text-base text-slate-500">receipt</span>
-            <span className="font-body-md text-xs font-medium">Add Expense</span>
+            <span className="material-symbols-outlined text-[15px] text-slate-500">receipt</span>
+            <span className="text-xs font-medium">Add Expense</span>
           </button>
 
           <button
             onClick={() => openModal('due')}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white text-slate-800 shadow-sm border border-slate-200/80 hover:bg-slate-50 active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-800 shadow-2xs border border-slate-200/80 hover:bg-slate-50 active:scale-95 transition-all shrink-0 cursor-pointer"
             type="button"
           >
-            <span className="material-symbols-outlined text-base text-red-600">alarm_add</span>
-            <span className="font-body-md text-xs font-medium">Debit/Credit</span>
+            <span className="material-symbols-outlined text-[15px] text-red-600">alarm_add</span>
+            <span className="text-xs font-medium">Debit/Credit</span>
           </button>
 
           <button
             onClick={() => openModal('loan')}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white text-slate-800 shadow-sm border border-slate-200/80 hover:bg-slate-50 active:scale-95 transition-all shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-800 shadow-2xs border border-slate-200/80 hover:bg-slate-50 active:scale-95 transition-all shrink-0 cursor-pointer"
             type="button"
           >
-            <span className="material-symbols-outlined text-base text-[#735c00]">handshake</span>
-            <span className="font-body-md text-xs font-medium">Lend Money</span>
+            <span className="material-symbols-outlined text-[15px] text-[#735c00]">handshake</span>
+            <span className="text-xs font-medium">Lend Money</span>
           </button>
         </div>
       </div>

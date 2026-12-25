@@ -768,11 +768,14 @@ export function BorrowerDetailView({
         </div>
       </section>
 
-      {/* Quick Metrics 4-Grid */}
+      {/* Quick Metrics 4-Grid (Horizontal scroll carousel on mobile, 4-col grid on desktop) */}
       <section>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div
+          className="flex overflow-x-auto gap-3 py-1 -mx-3.5 px-3.5 scroll-smooth snap-x snap-mandatory scroll-pl-3.5 scroll-pr-3.5 no-scrollbar md:mx-0 md:px-0 md:py-0 md:overflow-visible md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-4"
+          style={{ scrollbarWidth: 'none' }}
+        >
           {/* Metric 1: Total Sanctioned */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+          <div className="min-w-[220px] w-[70vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Total GIVEN</span>
               <span className="p-1 rounded bg-slate-50 text-sky-600">
@@ -807,7 +810,7 @@ export function BorrowerDetailView({
           </div>
 
           {/* Metric 2: Outstanding Balance */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+          <div className="min-w-[220px] w-[70vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Outstanding Balance</span>
               <span className="p-1 rounded bg-amber-50 text-amber-600">
@@ -848,7 +851,7 @@ export function BorrowerDetailView({
           </div>
 
           {/* Metric 3: Repayment Pacing */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+          <div className="min-w-[220px] w-[70vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Repayment Pacing</span>
               <span className="p-1 rounded bg-indigo-50 text-indigo-600">
@@ -881,7 +884,7 @@ export function BorrowerDetailView({
           </div>
 
           {/* Metric 4: Lifetime Collected */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+          <div className="min-w-[220px] w-[70vw] max-w-[265px] shrink-0 snap-start md:min-w-0 md:w-auto md:max-w-none bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Lifetime Collected</span>
               <span className="p-1 rounded bg-emerald-50 text-emerald-600">
