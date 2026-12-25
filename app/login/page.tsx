@@ -1311,7 +1311,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
       {/* Page Footer */}
       <footer
-        className={`w-full py-6 px-4 text-center lg:border-t lg:border-[#ede9dd]/70 bg-transparent transition-opacity duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`w-full py-6 px-4 text-center lg:shadow-[0_-1px_0_rgba(15,23,42,0.05),0_-4px_12px_rgba(15,23,42,0.02)] dark:lg:shadow-[0_-1px_0_rgba(255,255,255,0.045),0_-6px_16px_rgba(0,0,0,0.25)] bg-transparent transition-opacity duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           authScreenVisible ? 'opacity-100' : 'opacity-0'
         }`}
         data-purpose="site-footer"
