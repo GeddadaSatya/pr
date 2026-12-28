@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useFinance } from '@/components/context/finance-context';
-import { AppBreadcrumb } from '@/components/ui/app-breadcrumb';
 
 interface VersionRelease {
   version: string;
@@ -383,10 +382,6 @@ export function VersionTrackingView() {
   const { setActiveTab } = useFinance();
   const [selectedVersion, setSelectedVersion] = useState<string>('v2.4.1');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isGettingStartedOpen, setIsGettingStartedOpen] = useState(false);
-  const [isModulesOpen, setIsModulesOpen] = useState(false);
-  const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState(true);
-  const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [isSidebarHidden, setIsSidebarHidden] = useState(false);
   const [feedbackVote, setFeedbackVote] = useState<'yes' | 'no' | null>(null);
 
@@ -446,13 +441,13 @@ export function VersionTrackingView() {
 
       {/* Main Layout: Documentation Sidebar + Article Content Area */}
       <div className="flex-1 flex w-full relative">
-        {/* Left Documentation Tree Sidebar */}
+        {/* Left Documentation Versions Sidebar (Bounded height with inner scroll only) */}
         <aside
           className={`${isSidebarHidden ? 'hidden' : 'flex'
-            } w-72 lg:w-80 border-r border-slate-200/80 bg-white flex-col shrink-0 min-h-[calc(100vh-120px)] transition-all`}
+            } w-72 lg:w-80 border-r border-slate-200/80 bg-white flex-col shrink-0 h-[calc(100vh-11rem)] max-h-[680px] sticky top-12 self-start transition-all`}
         >
           {/* Search Input with Keyboard Badge and Filter Icon */}
-          <div className="p-4 border-b border-slate-100">
+          <div className="p-4 border-b border-slate-100 shrink-0">
             <div className="relative flex items-center gap-2">
               <div className="relative flex-1">
                 <span className="material-symbols-outlined absolute left-2.5 top-2 text-slate-400 text-base pointer-events-none">
@@ -462,6 +457,9 @@ export function VersionTrackingView() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchQuery('');
+                  }}
                   placeholder="Search release notes..."
                   className="w-full pl-8 pr-12 py-1.5 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#d4af37] focus:border-[#d4af37] placeholder:text-slate-400 shadow-2xs"
                 />
@@ -480,112 +478,21 @@ export function VersionTrackingView() {
             </div>
           </div>
 
-          {/* Navigation Tree */}
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-3 text-xs">
-            {/* Tree Group: Getting Started (Collapsible) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsGettingStartedOpen(!isGettingStartedOpen)}
-                className="w-full flex items-center justify-between text-left py-1.5 px-2 font-semibold text-slate-700 hover:text-slate-900 rounded-lg group cursor-pointer hover:bg-slate-50"
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`material-symbols-outlined text-sm text-slate-400 group-hover:text-slate-600 transition-transform ${isGettingStartedOpen ? 'rotate-90' : ''
-                      }`}
-                  >
-                    chevron_right
-                  </span>
-                  <span>Getting Started</span>
-                </span>
-                <span className="text-[10px] text-slate-400">Guide</span>
-              </button>
-              {isGettingStartedOpen && (
-                <div className="ml-5 pl-2.5 border-l border-slate-200 py-1 space-y-1 text-slate-600">
-                  <button
-                    onClick={() => setActiveTab('overview')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Dashboard Net Worth Overview
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('expenses')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Expense Notebook Logging
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('lending')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Lending &amp; Promissory Contracts
-                  </button>
-                </div>
-              )}
+          {/* Versions Only Navigation List (Inner Scrollable Area) */}
+          <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between py-1 px-2 font-bold text-slate-900">
+              <span>Release Notes &amp; Pushes</span>
+              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 text-[9px] font-mono font-bold">
+                {filteredReleases.length} Versions
+              </span>
             </div>
 
-            {/* Tree Group: Modules & Features (Collapsible) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsModulesOpen(!isModulesOpen)}
-                className="w-full flex items-center justify-between text-left py-1.5 px-2 font-semibold text-slate-700 hover:text-slate-900 rounded-lg group cursor-pointer hover:bg-slate-50"
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`material-symbols-outlined text-sm text-slate-400 group-hover:text-slate-600 transition-transform ${isModulesOpen ? 'rotate-90' : ''
-                      }`}
-                  >
-                    chevron_right
-                  </span>
-                  <span>Modules &amp; Ledger Hub</span>
-                </span>
-                <span className="text-[10px] text-slate-400">4 Modules</span>
-              </button>
-              {isModulesOpen && (
-                <div className="ml-5 pl-2.5 border-l border-slate-200 py-1 space-y-1 text-slate-600">
-                  <button
-                    onClick={() => setActiveTab('expenses')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Expense Notebook &amp; Diary
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('payables')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Payables &amp; Recurring Bills
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('lending')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Money Lent &amp; Interest Tracker
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('assets')}
-                    className="block w-full text-left px-2 py-1 hover:text-[#b48e28] hover:bg-slate-50 rounded text-[11px]"
-                  >
-                    Total Assets &amp; Sovereign Holdings
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Tree Group: Release Notes (Expanded Active Group) */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between py-1 px-2 font-bold text-slate-900">
-                <span className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-sm text-slate-600">expand_more</span>
-                  <span>Release Notes &amp; Pushes</span>
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 text-[9px] font-mono font-bold">
-                  {filteredReleases.length} Versions
-                </span>
+            {filteredReleases.length === 0 ? (
+              <div className="px-2.5 py-4 text-[11px] text-slate-400">
+                No versions match &ldquo;{searchQuery}&rdquo;.
               </div>
-
-              {/* Sub-branch Version Links */}
-              <div className="ml-2 pl-3 border-l border-slate-200 space-y-1 text-slate-600">
+            ) : (
+              <div className="ml-1 pl-2.5 border-l border-slate-200 space-y-1 text-slate-600">
                 {filteredReleases.map((rel) => {
                   const isSelected = rel.version === selectedVersion;
                   return (
@@ -608,44 +515,11 @@ export function VersionTrackingView() {
                   );
                 })}
               </div>
-            </div>
-
-            {/* Tree Group: API & Security Protocols */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsSecurityOpen(!isSecurityOpen)}
-                className="w-full flex items-center justify-between text-left py-1.5 px-2 font-semibold text-slate-700 hover:text-slate-900 rounded-lg group cursor-pointer hover:bg-slate-50"
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`material-symbols-outlined text-sm text-slate-400 group-hover:text-slate-600 transition-transform ${isSecurityOpen ? 'rotate-90' : ''
-                      }`}
-                  >
-                    chevron_right
-                  </span>
-                  <span>Security &amp; Privacy Vault</span>
-                </span>
-                <span className="text-[10px] text-slate-400">Specs</span>
-              </button>
-              {isSecurityOpen && (
-                <div className="ml-5 pl-2.5 border-l border-slate-200 py-1 space-y-1 text-slate-600">
-                  <span className="block px-2 py-1 text-[11px] text-slate-500">
-                    Supabase Row Level Security (RLS)
-                  </span>
-                  <span className="block px-2 py-1 text-[11px] text-slate-500">
-                    Local Device Encryption (AES-256)
-                  </span>
-                  <span className="block px-2 py-1 text-[11px] text-slate-500">
-                    Zero-Knowledge Privacy Masking
-                  </span>
-                </div>
-              )}
-            </div>
+            )}
           </nav>
 
           {/* Sidebar Footer: Vault Status */}
-          <div className="p-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="p-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Zero-Knowledge Vault: Sync 100%</span>
