@@ -1280,8 +1280,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
               </div>
             </div>
 
-            {/* Mobile 3-Column Feature Strip (Shown only on < lg) */}
-            <div className="lg:hidden grid grid-cols-3 gap-2.5 mt-4">
+            {/* Tablet Feature Strip (Hidden on mobile < 550px and desktop >= lg) */}
+            <div className="hidden min-[550px]:grid lg:hidden grid-cols-3 gap-2.5 mt-4">
               <div className="rounded-xl bg-white border border-slate-200/75 py-3 px-2 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex flex-col items-center justify-center gap-1.5 text-center">
                 <svg aria-hidden="true" className="w-4 h-4 text-[#9a761e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
