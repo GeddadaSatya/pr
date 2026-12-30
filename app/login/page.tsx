@@ -480,16 +480,16 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
       `}</style>
       {/* Main Container */}
       <div
-        className={`flex-1 w-full flex flex-col lg:flex-row items-center justify-center px-4 pt-6 pb-4 sm:p-6 lg:p-12 relative overflow-hidden lg:ambient-glow transition-all duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`flex-1 w-full flex flex-col lg:flex-row items-center justify-center px-5 pt-10 pb-8 sm:p-6 lg:p-12 relative overflow-hidden lg:ambient-glow transition-all duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           authScreenVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
         }`}
       >
         {/* Mobile Brand Header (Shown only on < lg) */}
-        <div className="lg:hidden w-full max-w-md mx-auto text-center mb-4">
+        <div className="lg:hidden w-full max-w-md mx-auto text-center mt-1 mb-6">
           <h1 className="font-sans text-lg font-extrabold tracking-tight text-slate-900 dark:text-white uppercase">
             PERSONAL TRACKER
           </h1>
-          <p className="font-sans text-[11px] font-semibold text-[#9a761e] dark:text-[#f7d046] mt-0.5 tracking-tight">
+          <p className="font-sans text-[11px] font-semibold text-[#9a761e] dark:text-[#f7d046] mt-1 tracking-tight">
             Track Today. Stay Ahead Tomorrow.
           </p>
         </div>
@@ -584,12 +584,12 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
             <div className="w-full bg-white rounded-2xl border border-slate-200/75 lg:border-slate-100 shadow-[0_6px_28px_rgba(15,23,42,0.06)] lg:shadow-[0_4px_30px_rgba(0,0,0,0.03)] h-full flex flex-col justify-between overflow-hidden">
               {/* Subtle Gold Top Accent Bar (Mobile only) */}
               <div className="h-[2.5px] w-full bg-gradient-to-r from-[#f5e6b3] via-[#d4af37] to-[#f5e6b3] lg:hidden shrink-0" />
-              <div className="p-6 sm:p-7 lg:p-9 flex-1 flex flex-col justify-between">
+              <div className="px-6 py-7 sm:p-8 lg:p-10 flex-1 flex flex-col justify-between">
               
               {/* Dynamic Header according to selected mode */}
               <div className="flex-1 flex flex-col">
-                <header className="mb-6">
-                  <div className="flex items-start lg:items-center gap-3.5 lg:gap-2.5 mb-1.5">
+                <header className="mb-7">
+                  <div className="flex items-start lg:items-center gap-3.5 lg:gap-2.5 mb-2">
                     <span className="w-11 h-11 lg:w-7 lg:h-7 rounded-xl lg:rounded-lg bg-slate-100/90 lg:bg-[#fdf9e7] text-[#9a761e] lg:text-[#b48e28] flex items-center justify-center shrink-0 border border-slate-200/70 lg:border-[#fae3bf]">
                       {mode === 'login' && (
                         <svg aria-hidden="true" className="w-5 h-5 lg:w-4 lg:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -672,9 +672,9 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                 {/* FORM 1: Sign In Mode */}
                 {mode === 'login' && (
-                  <form onSubmit={handleLogin} className="space-y-4">
+                  <form onSubmit={handleLogin} className="space-y-5">
                     <div>
-                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1.5" htmlFor="work-email">
+                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="work-email">
                         Email Address <span className="text-amber-600">*</span>
                       </label>
                       <div className="relative rounded-lg">
@@ -684,7 +684,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                           </svg>
                         </div>
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
                           id="work-email"
                           name="email"
                           autoComplete="email"
@@ -698,7 +698,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center justify-between mb-2">
                         <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase" htmlFor="password">
                           Password <span className="text-amber-600">*</span>
                         </label>
@@ -717,7 +717,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                           </svg>
                         </div>
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
                           id="password"
                           name="password"
                           autoComplete="current-password"
@@ -747,9 +747,9 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       </div>
                     </div>
 
-                    <div className="pt-1 flex flex-col gap-2.5">
+                    <div className="pt-2 flex flex-col gap-3">
                       <button
-                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -771,7 +771,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       <button
                         type="button"
                         onClick={handleDemoAccess}
-                        className="inline-flex w-full justify-center items-center gap-2 py-2 px-4 rounded-xl border border-slate-200/90 bg-[#fafafa] hover:bg-slate-100 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
+                        className="inline-flex w-full justify-center items-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200/90 bg-[#fafafa] hover:bg-slate-100 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
                       >
                         <svg className="w-4 h-4 text-[#b48e28]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="10" strokeWidth="1.8" />
@@ -805,9 +805,9 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleForgotPassword} className="my-auto space-y-4 animate-in fade-in">
+                    <form onSubmit={handleForgotPassword} className="my-auto space-y-5 animate-in fade-in">
                       <div>
-                        <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1.5" htmlFor="forgot-email">
+                        <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="forgot-email">
                           Registered Email <span className="text-amber-600">*</span>
                         </label>
                         <div className="relative rounded-lg">
@@ -817,7 +817,7 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                             </svg>
                           </div>
                           <input
-                            className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
+                            className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition duration-150 ease-in-out"
                             id="forgot-email"
                             name="email"
                             autoComplete="email"
@@ -830,9 +830,9 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         </div>
                       </div>
 
-                      <div className="pt-1">
+                      <div className="pt-2">
                         <button
-                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                           type="submit"
                           disabled={loading}
                         >
@@ -878,13 +878,13 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleRegister} className="space-y-3 animate-in fade-in">
+                    <form onSubmit={handleRegister} className="space-y-4 animate-in fade-in">
                       <div>
-                        <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1" htmlFor="reg-name">
+                        <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="reg-name">
                           Full Name <span className="text-amber-600">*</span>
                         </label>
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reg-name"
                           name="name"
                           autoComplete="name"
@@ -897,11 +897,11 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1" htmlFor="reg-email-input">
+                        <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="reg-email-input">
                           Email Address <span className="text-amber-600">*</span>
                         </label>
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reg-email-input"
                           name="email"
                           autoComplete="email"
@@ -913,14 +913,14 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                          <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1" htmlFor="reg-pass-input">
+                          <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="reg-pass-input">
                             Password <span className="text-amber-600">*</span>
                           </label>
                           <div className="relative rounded-lg">
                             <input
-                              className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                              className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                               id="reg-pass-input"
                               name="new-password"
                               autoComplete="new-password"
@@ -950,12 +950,12 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                           </div>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1" htmlFor="reg-confirm-input">
+                          <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="reg-confirm-input">
                             Confirm <span className="text-amber-600">*</span>
                           </label>
                           <div className="relative rounded-lg">
                             <input
-                              className="block w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                              className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                               id="reg-confirm-input"
                               name="confirm-password"
                               autoComplete="new-password"
@@ -986,9 +986,9 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                         </div>
                       </div>
 
-                      <div className="pt-1">
+                      <div className="pt-2">
                         <button
-                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                          className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                           type="submit"
                           disabled={loading}
                         >
@@ -1013,14 +1013,14 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                 {/* FORM 4: Accept Invitation Mode */}
                 {mode === 'invite' && (
-                  <form onSubmit={handleAcceptInvite} className="space-y-4 animate-in fade-in">
+                  <form onSubmit={handleAcceptInvite} className="space-y-5 animate-in fade-in">
                     <div>
-                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1.5" htmlFor="invite-password">
+                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="invite-password">
                         New Security Password <span className="text-amber-600">*</span>
                       </label>
                       <div className="relative rounded-lg">
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="invite-password"
                           name="new-password"
                           autoComplete="new-password"
@@ -1051,12 +1051,12 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1.5" htmlFor="invite-confirm">
+                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="invite-confirm">
                         Confirm New Password <span className="text-amber-600">*</span>
                       </label>
                       <div className="relative rounded-lg">
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="invite-confirm"
                           name="confirm-password"
                           autoComplete="new-password"
@@ -1086,9 +1086,9 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       </div>
                     </div>
 
-                    <div className="pt-1">
+                    <div className="pt-2">
                       <button
-                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -1112,14 +1112,14 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
                 {/* FORM 5: Reset Password Mode */}
                 {mode === 'reset' && (
-                  <form onSubmit={handleResetPassword} className="space-y-4 animate-in fade-in">
+                  <form onSubmit={handleResetPassword} className="space-y-5 animate-in fade-in">
                     <div>
-                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1.5" htmlFor="reset-password">
+                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="reset-password">
                         New Security Password <span className="text-amber-600">*</span>
                       </label>
                       <div className="relative rounded-lg">
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reset-password"
                           name="new-password"
                           autoComplete="new-password"
@@ -1150,12 +1150,12 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-1.5" htmlFor="reset-confirm">
+                      <label className="block text-[11px] font-bold tracking-wider text-slate-700 uppercase mb-2" htmlFor="reset-confirm">
                         Confirm New Password <span className="text-amber-600">*</span>
                       </label>
                       <div className="relative rounded-lg">
                         <input
-                          className="block w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
+                          className="block w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition"
                           id="reset-confirm"
                           name="confirm-password"
                           autoComplete="new-password"
@@ -1185,9 +1185,9 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                       </div>
                     </div>
 
-                    <div className="pt-1">
+                    <div className="pt-2">
                       <button
-                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
+                        className={`btn-shimmer ${loading ? 'is-loading' : ''} w-full inline-flex justify-center items-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-slate-950 bg-[#f7d046] hover:bg-[#ecc135] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#d4af37] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none`}
                         type="submit"
                         disabled={loading}
                       >
@@ -1210,8 +1210,8 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
                 )}
               </div>
 
-              {/* Bottom Switch Links (Aligned cleanly at the card's base) */}
-              <div className="pt-4 mt-2 text-center border-t border-slate-50">
+              {/* Bottom Switch Links (Aligned cleanly at the card's base with soft divider) */}
+              <div className="pt-5 mt-5 text-center border-t border-slate-200/50 dark:border-white/[0.06]">
                 {mode === 'login' && (
                   <p className="text-xs text-slate-500">
                     New to Personal Tracker?{' '}
@@ -1311,12 +1311,12 @@ export function UnifiedAuthContainer({ defaultMode = 'login' }: { defaultMode?: 
 
       {/* Page Footer */}
       <footer
-        className={`w-full py-6 px-4 text-center lg:shadow-[0_-1px_0_rgba(15,23,42,0.05),0_-4px_12px_rgba(15,23,42,0.02)] dark:lg:shadow-[0_-1px_0_rgba(255,255,255,0.045),0_-6px_16px_rgba(0,0,0,0.25)] bg-transparent transition-opacity duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`w-full py-7 px-4 text-center lg:shadow-[0_-1px_0_rgba(15,23,42,0.05),0_-4px_12px_rgba(15,23,42,0.02)] dark:lg:shadow-[0_-1px_0_rgba(255,255,255,0.045),0_-6px_16px_rgba(0,0,0,0.25)] bg-transparent transition-opacity duration-[580ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           authScreenVisible ? 'opacity-100' : 'opacity-0'
         }`}
         data-purpose="site-footer"
       >
-        <div className="max-w-xl mx-auto flex flex-col items-center justify-center space-y-2.5 lg:space-y-2">
+        <div className="max-w-xl mx-auto flex flex-col items-center justify-center space-y-3 lg:space-y-2.5">
           {/* Security Badge - Mobile Pill Style */}
           <div className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] font-medium text-slate-700">
             <svg aria-hidden="true" className="w-3.5 h-3.5 text-[#9a761e]" fill="currentColor" viewBox="0 0 20 20">
